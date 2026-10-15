@@ -105,16 +105,17 @@ Inductive PromelaSemantics : PValue -> promela -> PValue -> Prop :=
 | ps_ass :
     forall v a x c,
     arith_interp a (sig (pgam c)) = x ->
-    PromelaSemantics c (PAssign v a) (Pv (Ga (NatMap.add v x (sig (pgam c))) (que (pgam c))) (alp c))
+    PromelaSemantics c (PAssign v a) 
+    (Pv (Ga (NatMap.add v x (sig (pgam c))) (que (pgam c))) (alp c))
 | ps_grd_true :
     forall b p org fnl,
     boole_interp b (sig (pgam org)) = true ->
     PromelaSemantics org p fnl ->
     PromelaSemantics org (PGuard b ;; p) fnl
 | ps_grd_false :
-    forall b p org fnl,
+    forall b p org,
     boole_interp b (sig (pgam org)) = false ->
-    PromelaSemantics org p fnl ->
+    (* PromelaSemantics org p fnl -> *)
     PromelaSemantics org (PGuard b ;; p) org
 | ps_enq :
     forall x s q α,

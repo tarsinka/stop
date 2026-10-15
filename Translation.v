@@ -148,7 +148,7 @@ Fixpoint translate_reaction offset (r : YakinduReaction) : promela :=
     | YAssign v a => PAssign v (translate_arith offset a)
     | YIfte b r1 r2 => 
         PIf 
-        (PSeq (PGuard b) (translate_reaction offset r1)) 
+        (PSeq (PGuard (translate_boole offset b)) (translate_reaction offset r1)) 
         (PSeq PElse (translate_reaction offset r2))
     | YRaise e => PEnqueue e
     | YSkp => PSkp
@@ -162,17 +162,77 @@ Theorem correctness_trans_reaction :
     forall r c c' g g' alp,
     context_trans c g ->
     context_trans c' g' ->
+    cur c = cur c' ->
     YakinduReactionSem (ygam c) r (ygam c') ->
     exists alp',
     PromelaSemantics (Pv g alp) (translate_reaction (1 + length (cur c)) r) (Pv g' alp').
 Proof.
-  intros.
-  revert alp.
-  unfold context_trans in H0.
-  induction H1.
-  - intro. simpl in *.
-    exists alp. 
-    Admitted.
+  intros r c c' g g' alp hC hC' curEq hRed.
+  remember (ygam c) as gc.
+  remember hC as hCRem.
+  unfold context_trans in hC, hC'.
+  clear HeqhCRem.
+  induction hRed. all: simpl in *.
+  - destruct g0 as [sig0 que0].
+    destruct g as  [sig que].
+    destruct g' as [sig' que']. 
+    simpl in *. eexists.
+    assert (sigRel : sig' = NatMap.add v x sig).
+    {
+     admit. 
+    }
+    assert (queRel : que' = que).
+    {
+      rewrite <- Heqgc in hC.
+      destruct hC as [hCq _]. 
+      destruct hC' as [hCq' _].
+      simpl in *.
+      destruct queue_head_opt.
+      + destruct hCq as [hCq _]; destruct hCq' as [hCq' _].
+        rewrite hCq' in hCq.
+        apply (enqueue_inject e que' que hCq).
+      + now rewrite <- hCq, <- hCq'.
+    }
+    rewrite sigRel, queRel.
+    eapply ps_ass. cbn.
+    specialize (correctness_arith a c (Ga sig que) hCRem) as hX.
+    simpl in hX. rewrite <- hX, <- H, <- Heqgc. 
+    now simpl.
+  - specialize (IHhRed hC' Heqgc).
+    destruct IHhRed as [alp' IH].
+    exists alp'. clear hC hC'.
+    apply ps_ite_a.
+    + apply pe_seq. apply pe_grd. simpl.
+      rewrite <- H, Heqgc. symmetry.
+      apply (correctness_boole b c g hCRem).
+    + apply ps_grd_true. rewrite <- H, Heqgc. simpl. symmetry.
+      apply (correctness_boole b c g hCRem).
+      assumption.
+  - specialize (IHhRed hC' Heqgc).
+    destruct IHhRed as [alp' IH].
+    exists alp'. clear hC hC'.
+    apply ps_ite_b.
+    + apply be_seq. apply be_grd. rewrite <- H, Heqgc. symmetry.
+      apply (correctness_boole b c g hCRem).
+    + eapply ps_seq. apply ps_els.
+      assumption.
+  - exists alp.
+    rewrite Heqgc in *.
+    destruct g as [sig que]; destruct g' as [sig' que'].
+    simpl in *.
+    destruct hC as [hC _].
+    destruct hC' as [hC' _].
+    assert (hS : sig = sig'). admit.
+    assert (hQ : que' = enqueue e que).
+    {
+      specialize (Queue.hd_enqueue e) as hE.
+      admit.
+    }
+    rewrite <- hS, hQ. apply ps_enq.
+  - exists alp.
+    assert (hG : g = g'). admit.
+    rewrite hG. apply ps_skp.
+  Admitted.
 
 (* Theorem correctness_trans_reaction :
     forall r g g' alp,
@@ -212,13 +272,14 @@ Proof.
 Definition translate_transition offset (t : YakinduTrans) : promela :=
   PSeq 
   (PGuard (BAnd (BEq CurrentEventVar (Cst (evt t))) (translate_boole offset (grd t))))
-  (translate_reaction offset (stm t)).
+  (PSeq (PAssign ((aut t) + 1) (Cst (dst t))) (translate_reaction offset (stm t))).
 
 Theorem correctness_trans_trs :
-  forall n t c c' g g' alp,
+  forall t c c' g g' alp,
+  length (cur c) = length (cur c') ->
   context_trans c g ->
   context_trans c' g' ->
-  TransitionSemantics n c t c' -> 
+  TransitionSemantics c t c' -> 
   exists alp',
   PromelaSemantics 
   (Pv g alp) 
@@ -227,20 +288,48 @@ Theorem correctness_trans_trs :
 Proof.
   intros.
   unfold translate_transition.
-  destruct H1 as [hQ [hQ2 [hG [hR hC]]]].
-  specialize (correctness_trans_reaction (stm t) c c' g g' alp H H0 hR).
-  intro. destruct H1.
+  destruct H2 as [hQ [hQ2 [hG [hR hC]]]].
+  pose (c0 := Yc (ygam c) (cur c')).
+  pose (g0 := Ga (NatMap.add (aut t + 1) (dst t) (sig g)) (que g)).
+  assert (hEq : context_trans c0 g0).
+  {
+    split.
+    - unfold c0. simpl.
+      destruct H0 as [H0 _]. rewrite hQ in *. 
+      destruct H0 as [H0 H0'].
+      split. 
+      + assumption.
+      + rewrite <- H0'. 
+        apply NatMapFacts.add_neq_o.
+        destruct (aut t). all: intro ; discriminate H2.
+    - split.
+      + intros. destruct H1 as [_ [H1 _]].
+        specialize (H1 i). admit.
+      + intros. destruct H0 as [_ [_ H0]].
+        specialize (H0 k). admit.
+  }
+  specialize (correctness_trans_reaction (stm t) c0 c' g0 g' alp hEq H1 hR) as hX.
+  destruct hX as [alp' hX].
   eexists.
   apply ps_grd_true.
   - destruct t. cbn in *.
-    rewrite (correctness_boole grd c g H) in hG. 
-    simpl in hG. rewrite hG.
-    unfold context_trans in H. rewrite hQ in H. 
-    destruct H as [[hH1 hH2] hH3].
-    rewrite hH2. rewrite PeanoNat.Nat.eqb_refl.
+    rewrite (correctness_boole grd c g H0) in hG. 
+    simpl in hG. 
+    rewrite hG.
+    unfold context_trans in H0. 
+    rewrite hQ in H0. 
+    destruct H0 as [[_ H0] _].
+    rewrite H0. 
+    rewrite PeanoNat.Nat.eqb_refl.
     reflexivity.
-  - eapply H1.
-  Qed.
+  - eapply ps_seq.
+    + apply ps_ass with (x := dst t). 
+      reflexivity.
+    + destruct hC as [hC1 hC2].
+      cbn.
+      unfold g0 in hX. simpl in hX.
+      rewrite H. eapply hX.
+  Admitted.
 
 Definition translate_transition_list offset trs : promela :=
   fold_right 
@@ -249,10 +338,10 @@ Definition translate_transition_list offset trs : promela :=
   trs.
 
 Theorem correctness_trans_trs_list :
-  forall n trs c c' g g' alp,
+  forall trs c c' g g' alp,
   context_trans c g -> 
   context_trans c' g' ->
-  TransitionSem n c trs c' -> 
+  TransitionSem c trs c' -> 
   exists alp',
   PromelaSemantics (Pv g alp) (translate_transition_list (1 + length (cur c)) trs) (Pv g' alp').
 Proof.
@@ -265,7 +354,7 @@ Proof.
     apply ps_skp.
   - inversion H1.
     destruct H5.
-    + specialize (correctness_trans_trs n a c c' g g' alp H H0 H5).
+    + specialize (correctness_trans_trs a c c' g g' alp H H0 H5).
       destruct H5 as [hQ [hQ2 [hG [hR hC]]]].
       intros hX. destruct hX as [alp' hX].
       eexists.
@@ -341,7 +430,7 @@ Proof.
     revert H1. revert H. revert c. revert g. revert alp.
     induction dms. all: cbn.
     + intros. inversion H1. rewrite H3 in *.
-      specialize (correctness_trans_trs_list n trs c' c'' g g' alp H H0 H2).
+      specialize (correctness_trans_trs_list trs c' c'' g g' alp H H0 H2).
       intros hZ. destruct hZ as [alp' hZ].
       exists alp'.
       apply hZ.
@@ -441,8 +530,8 @@ Proof.
         destruct H as [H _]. cbn in *.
         destruct H1 as [_ H1].  
         rewrite H1 in H. admit.
-      * specialize (correctness_automata d (Yc gam' (cur c)) c' alp).
-      intros.
+      (* * specialize (correctness_automata d (Yc gam' (cur c)) c' alp). *)
+      (* intros. *)
   Admitted.
 
 End Translation.

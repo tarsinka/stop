@@ -44,10 +44,11 @@ Inductive YakinduReaction : Type :=
 
 Record YakinduTrans : Type := Tr
 {
-    evt : Events ;
-    grd : boole  ;
-    stm : YakinduReaction ;
-    dst : States ;
+    aut : nat ;                 (* identifiant de l'automate auquel appartient la transition *)
+    evt : Events ;              (* événement de garde *)
+    grd : boole  ;              (* garde booléenne *)
+    stm : YakinduReaction ;     (* expression de la réaction *)
+    dst : States ;              (* identifiant de l'état de destination *)
 }.
 
 Inductive YakinduAutomata : Type :=
@@ -67,10 +68,13 @@ Record Diagram : Type := Dm
     root : YakinduAutomata ;
 }.
 
+(*
+    Sémantique Yakindu
+*)
+
 Inductive YakinduReactionSem (g : Gamma) : YakinduReaction -> Gamma -> Prop :=
 | yrs_ass : 
     forall v a x,
-    (* 0 étant la variable réservée à l'événement en tête de queue *)
     arith_interp a (sig g) = x ->
     YakinduReactionSem 
     g
@@ -121,6 +125,12 @@ Fixpoint firstof c trs : option YakinduTrans :=
     l'élément d'index [k], qui est égal à [x].
 *)
 
+Definition Lists_eq_with {A : Type} (l m : list A) k x : Prop :=
+    nth_error l k = Some x /\
+    forall i, 
+    i <> k -> nth_error l i = nth_error m i.
+
+(* 
 Fixpoint Lists_eq_with {A : Type} (l m : list A) k x : Prop :=
     match (l, m) with
     | ([], []) => True
@@ -130,22 +140,22 @@ Fixpoint Lists_eq_with {A : Type} (l m : list A) k x : Prop :=
         | S k' => v = w /\ Lists_eq_with l' m' k' x
         end
     | _ => False
-    end.
+    end. *)
 
-Definition TransitionSemantics n c t c' : Prop :=
+Definition TransitionSemantics c t c' : Prop :=
     queue_head_opt (que (ygam c)) = Some (evt t)    /\ (* la tête de la queue est celle requise par [t] *)
-    NatMap.find 0 (sig (ygam c)) = Some (evt t)    /\
+    NatMap.find 0 (sig (ygam c)) = Some (evt t)     /\
     boole_interp (grd t) (sig (ygam c)) = true      /\ (* la garde de [t] tient sous le contexte [c] *)
     YakinduReactionSem (ygam c) (stm t) (ygam c')   /\ (* appel à la sémantique de la réaction de [t] *)
-    Lists_eq_with (cur c') (cur c) n (dst t).       (* appel au changement d'état *)
+    Lists_eq_with (cur c') (cur c) (aut t) (dst t).       (* appel au changement d'état *)
 
-Inductive TransitionSem (n : nat) (c : YContext) : list YakinduTrans -> YContext -> Prop :=
-| ts_nil  : forall c', c = c' -> TransitionSem n c [] c'
+Inductive TransitionSem (c : YContext) : list YakinduTrans -> YContext -> Prop :=
+| ts_nil  : forall c', c = c' -> TransitionSem c [] c'
 | ts_fire : 
     forall t trs c',
-    TransitionSemantics n c t c' \/ 
-    (boole_interp (grd t) (sig (ygam c)) = false /\ TransitionSem n c trs c') ->
-    TransitionSem n c (t :: trs) c'.
+    TransitionSemantics c t c' \/ 
+    (boole_interp (grd t) (sig (ygam c)) = false /\ TransitionSem c trs c') ->
+    TransitionSem c (t :: trs) c'.
 
 Inductive YakinduASem (c : YContext) : YakinduAutomata -> YContext -> Prop :=
 | yas_nil : forall n c', c = c' -> YakinduASem c (Automata n []) c'
@@ -167,7 +177,7 @@ with YakinduSSem (c : YContext) : YakinduState -> YContext -> Prop :=
 | ys_ste : 
     forall n dms trs c' c'', 
     YakinduAListSem c dms c' ->
-    TransitionSem n c' trs c'' ->
+    TransitionSem c' trs c'' ->
     YakinduSSem c (State n dms trs) c''.
 
 Notation "c ⊢ d ⇓ᵢ c'" := (YakinduASem c d c') (at level 16).
@@ -194,23 +204,16 @@ Inductive YakinduRtcsSem (c : YContext) : YakinduAutomata -> YContext -> Prop :=
     Exemple de diagramme
 *)
 
-Definition d1 : YakinduAutomata := 
+Definition x : arith := Var 0.
+
+Definition a : YakinduAutomata := 
     Automata 0
     [
-        State 0 [] [Tr 0 BTrue YSkp 1] ;
-        State 1 [] [Tr 0 BTrue YSkp 0]
+        State 0 [] [Tr 0 0 BTrue YSkp 1] ;
+        State 1 [] 
+                [
+                Tr 0 0 (BLt (Cst 0) x) YSkp 2 ; 
+                Tr 0 0 (BEq x (Cst 0)) YSkp 0
+                ] ;
+        State 2 [] []
     ].
-
-(* Lemma identity : forall c, cur c = [0] -> c ⊢ d1 ⇓ᵢ Yc (gam c) [1].
-Proof.
-    intros.
-    unfold d1.
-    eapply ys_dgm.
-    - unfold current. rewrite H. now cbn.
-    - eapply ys_ste.
-      + apply ys_nil.
-      + eapply ts_fire. all: cbn.
-        now left. 
-        apply yrs_skp. 
-        rewrite H. auto.
-    Qed. *)

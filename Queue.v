@@ -62,6 +62,20 @@ Proof.
     now rewrite H0, H1.
     Qed.
 
+Lemma hd_enqueue :
+    forall {A : Type} (e e' : A) q,
+    queue_head_opt q = Some e' -> queue_head_opt (enqueue e q) = Some e'.
+Proof.
+    intros.
+    destruct q as [pop psh].
+    induction pop ; induction psh.
+    all: cbn in *.
+    - discriminate H.
+    - admit.
+    - assumption.
+    - assumption.
+    Admitted.
+
 Lemma que_empty_none : 
     forall {A : Type} (q : queue A), queue_len q = 0 -> queue_head_opt q = None.
 Proof.
