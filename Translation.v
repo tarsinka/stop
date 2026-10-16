@@ -9,6 +9,30 @@ Import ListNotations.
 
 Section Translation.
 
+Definition sig_equiv (yc : YContext) (s : Sigma) : Prop :=
+  let yg := ygam yc in
+  (forall i, nth_error (cur yc) i = NatMap.find (i + 1) s) /\
+  (*
+    Transpose l'assignation des variables Yakindu vers celle des variables Promela
+  *)
+  forall k, NatMap.find k (sig yg) = NatMap.find (k + S (length (cur yc))) s.
+
+Definition translate_sig (yc : YContext) : Sigma :=
+  let (_, psig) := 
+    fold_right 
+    (fun s acc => let 'pair i sig := acc in (S i, NatMap.add i s sig)) 
+    (pair 1 (NatMap.empty nat)) (cur yc) in
+  fold_right
+  (fun el sig => 
+    let 'pair k v := el in
+    NatMap.add (k + S (length (cur yc))) v sig)
+  psig (NatMap.elements (sig (ygam yc))).
+
+Lemma correctness_sig :
+  forall c, sig_equiv c (translate_sig c).
+Proof.
+  Admitted.
+
 Definition context_trans (yc : YContext) (pg : Gamma) : Prop :=
   let yg := ygam yc in
   (*
@@ -275,6 +299,8 @@ Proof.
         destruct hC' as [hC' _].
         subst. admit.
         destruct hC' as [hC' _].
+        admit.
+      + admit.
     }
     rewrite <- hS, hQ. simpl in *. apply ps_enq.
   - intros. exists alp.
@@ -537,8 +563,9 @@ Definition translate_rtcs offset a : promela :=
 
 Theorem correctness_rtcs :
   forall a c c' g g' alp,
-  context_trans c g ->
-  context_trans c' g' ->
+  length (cur c) = length (cur c') ->
+  que (ygam c) = que g ->
+  sig_equiv c (sig g) ->
   YakinduRtcsSem c a c' ->
   exists alp',
   PromelaSemantics 
@@ -546,35 +573,72 @@ Theorem correctness_rtcs :
   (translate_rtcs (1 + length (cur c)) a) 
   (Pv g' alp').
 Proof.
-  intros.
-  revert alp.
-  induction H1.
-  - intros alp.
+  intros a c c' g g' alp hLen hQEq hSig hSem.
+  revert hQEq hLen hSig.
+  revert g g' alp.
+  induction hSem as [| c e d c' c'' hHd hLen' hASem gamc' c0' hLen0].
+  - intros g g' alp hQEq hLen _.
     unfold translate_rtcs.
     exists alp.
     eapply ps_do_b.
     apply be_seq. apply be_deq. simpl.
-    destruct H as [H _].
-    specialize (que_empty_none (que (ygam c)) H2) as hNo.
-    rewrite hNo in H. now rewrite <- H.
-    eapply ps_seq. apply ps_els. apply ps_skp.
-    intros nFix. exfalso. now apply nFix.
-  - intros alp.
+    now rewrite <- hQEq.
+    eapply ps_seq.
+    apply ps_els.
+    apply ps_skp.
+    intro hN. exfalso. 
+    apply hN. reflexivity.
+  - intros g g' alp hQEq hLen hSig.
     unfold translate_rtcs.
     eexists.
     eapply ps_do_a.
-    + apply pe_seq. apply pe_deq. apply (que (ygam c)).
-      cbn. destruct H1 as [qLn _].
-      admit.
+    + apply pe_seq.
+      apply pe_deq. 
+      apply (que (ygam c)). simpl.
+      destruct hHd as [qLn _].
+      now rewrite <- hQEq.
     + pose (gam' := Ga (NatMap.add 0 e (sig g)) (Queue.dequeue (que g))).
       apply ps_seq with (org' := Pv gam' alp). 
-      * destruct c. destruct ygam. cbn in *. 
+      * destruct c. destruct ygam. cbn in *.
         unfold gam'. destruct g. simpl. apply ps_deq.
-        destruct H as [H _]. cbn in *.
-        destruct H1 as [_ H1].  
-        rewrite H1 in H. admit.
-      (* * specialize (correctness_automata d (Yc gam' (cur c)) c' alp). *)
-      (* intros. *)
+        cbn in *. 
+        now rewrite <- hQEq.
+      * assert (hC : context_trans c gam').
+        {
+          split. destruct hHd as [_ hHd].
+          rewrite hHd. simpl. split.
+          now rewrite hQEq.
+          apply find_add.
+          split.
+          intros. simpl.
+          destruct hSig as [hSig _].
+          specialize (hSig i).
+          rewrite NatMapFacts.add_neq_o. assumption.
+          intro. rewrite PeanoNat.Nat.add_comm in H. cbn in H. discriminate H.
+          destruct hSig as [_ hSig].
+          intros.
+          specialize (hSig k).
+          simpl.
+          rewrite NatMapFacts.add_neq_o. assumption.
+          intro. rewrite PeanoNat.Nat.add_comm in H. simpl in H. discriminate H.
+        }
+        pose (g0 := translate_context c').
+        assert (hC' : context_trans c' g0). apply correctness_context.
+        specialize (correctness_automata d c c' gam' g0 alp hLen' hC hC' hASem) as hA.
+        destruct hA as [alp' hA].
+        admit.
+    + pose (sig0' := translate_sig c0').
+      assert (hX : sig_equiv c0' sig0'). apply correctness_sig.
+      pose (g0' := Ga sig0' (que (ygam c0'))).
+      specialize (IHhSem g0' g' alp).
+      simpl in IHhSem.
+      rewrite hLen' in hLen.
+      specialize (IHhSem eq_refl hLen hX).
+      destruct IHhSem as [alp' IHhSem].
+      unfold translate_rtcs in IHhSem.
+      rewrite hLen'. cbn.
+      (* apply IHhSem. *)
+      admit.
   Admitted.
 
 End Translation.

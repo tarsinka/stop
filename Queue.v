@@ -114,4 +114,19 @@ Proof.
     - discriminate H.
     Qed.
 
+Lemma que_not_empty_some :
+    forall {A : Type} (q : queue A),
+    queue_len q <> 0 -> exists e, queue_head_opt q = Some e.
+Proof.
+    intros.
+    destruct q.
+    simpl in *.
+    destruct popl0 ; destruct pshl0.
+    all: cbn in *.
+    - exfalso. now apply H.
+    - admit.
+    - admit.
+    - admit.
+    Admitted.
+
 End Queue.

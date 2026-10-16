@@ -191,12 +191,14 @@ Inductive YakinduRtcsSem (c : YContext) : YakinduAutomata -> YContext -> Prop :=
 | ys_rtcs : (* sinon, on utilise l'événement de tête pour tenter de faire l'automate *)
     forall e d c' c'',
     is_head_of e (que (ygam c)) ->
+    length (cur c) = length (cur c') ->
     YakinduASem c d c' ->
     (*
         On ôte l'événement de tête une fois le tour terminé.
     *)
     let gamc' := ygam c' in
     let c0' := Yc (Ga (sig gamc') (dequeue (que gamc'))) (cur c') in
+    length (cur c0') = length (cur c'') ->
     YakinduRtcsSem c0' d c'' ->
     YakinduRtcsSem c d c''.
 
