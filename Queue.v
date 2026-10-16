@@ -52,29 +52,53 @@ Definition is_head_of {A : Type} (e : A) q : Prop := queue_len q <> 0 /\ queue_h
 Notation "e ∙ q" := (is_head_of e q) (at level 16, no associativity).
 
 Lemma enqueue_inject : 
-    forall {A : Type} (e : A) q1 q2,
-    enqueue e q1 = enqueue e q2 -> q1 = q2.
+    forall {A : Type} (e1 e2 : A) q1 q2,
+    enqueue e1 q1 = enqueue e2 q2 -> q1 = q2.
 Proof.
     intros.
     unfold enqueue in H.
     destruct q1 ; destruct q2.
     injection H. intros. 
-    now rewrite H0, H1.
+    now rewrite H0, H2.
     Qed.
+
+Lemma enqueue_inject_el : 
+    forall {A : Type} (e1 e2 : A) q1 q2,
+    enqueue e1 q1 = enqueue e2 q2 -> e1 = e2.
+Proof.
+    intros.
+    unfold enqueue in H.
+    destruct q1 ; destruct q2.
+    injection H. intros.
+    assumption.
+    Qed.
+
+Lemma enqueue_dequeue_comm :
+    forall {A : Type} (e f : A) q,
+    queue_head_opt q = Some f ->
+    dequeue (enqueue e q) = enqueue e (dequeue q).
+Proof.
+    intros.
+    unfold enqueue. unfold dequeue.
+    destruct q. simpl.
+    unfold queue_empty.
+    Admitted.
 
 Lemma hd_enqueue :
     forall {A : Type} (e e' : A) q,
-    queue_head_opt q = Some e' -> queue_head_opt (enqueue e q) = Some e'.
+    queue_head_opt q = Some e' -> 
+    queue_head_opt (enqueue e q) = Some e'.
 Proof.
     intros.
     destruct q as [pop psh].
     induction pop ; induction psh.
     all: cbn in *.
     - discriminate H.
-    - admit.
+    - destruct (rev psh). 
+      all: simpl in * ; assumption.
     - assumption.
     - assumption.
-    Admitted.
+    Qed.
 
 Lemma que_empty_none : 
     forall {A : Type} (q : queue A), queue_len q = 0 -> queue_head_opt q = None.

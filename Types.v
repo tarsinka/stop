@@ -2,9 +2,28 @@ Require Import Queue.
 From Stdlib Require Import FSets.FMapList.
 From Stdlib Require Import FSets.FMapFacts.
 From Stdlib Require Import Structures.OrderedTypeEx.
+From Stdlib Require Import Logic.ProofIrrelevance.
 
 Module NatMap := FMapList.Make(Nat_as_OT).
-Module NatMapFacts   := FMapFacts.WFacts(NatMap).
+Module NatMapFacts := FMapFacts.WFacts(NatMap).
+
+Lemma fmap_ext : 
+    forall (m m' : NatMap.t nat), NatMap.this m = NatMap.this m' -> m = m'.
+Proof.
+    intros [l p] [l' p'] H.
+    simpl in H.
+    subst l.
+    now rewrite (proof_irrelevance _ p p').
+Qed.
+
+Lemma fmap_equal_eq :
+    forall (m m' : NatMap.t nat), NatMap.Equal m m' -> m = m'.
+Proof.
+    intros.
+    apply (fmap_ext m m').
+    unfold NatMap.Equal in H.
+    destruct m ; destruct m'. cbn in *.
+    Admitted.
 
 Section Types.
 
