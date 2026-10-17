@@ -361,9 +361,46 @@ Proof.
     - split.
       + intros. simpl. 
         destruct H1 as [_ [H1 _]].
-        rewrite (H1 i). admit.
-      + intros. destruct H0 as [_ [_ H0]].
-        specialize (H0 k). admit.
+        destruct H0 as [_ [H0 _]].
+        specialize (H0 i). specialize (H1 i).
+        destruct hC as [[hC1 hC2] _].
+        specialize (hC2 i). 
+        destruct (PeanoNat.Nat.eq_dec i (aut t)) as [hEq | hNeq].
+        * rewrite hEq.
+          specialize (NatMapFacts.add_eq_o (sig g)) as hZ.
+          rewrite hZ. assumption. reflexivity.
+        * specialize (NatMapFacts.add_neq_o (sig g)) as hZ.
+          rewrite hZ. rewrite (hC2 hNeq).
+          now rewrite H0. symmetry.
+          intro. apply hNeq. 
+          repeat rewrite PeanoNat.Nat.add_1_r in H2. 
+          now apply (eq_add_S).
+      + intros. simpl. 
+        destruct H0 as [_ [_ H0]].
+        destruct H1 as [_ [_ H1]].
+        destruct hC as [[hC1 _] hC].
+        specialize (H0 k). 
+        specialize (H1 k).
+        rewrite <- H.
+        specialize (NatMapFacts.add_neq_o (sig g)) as hZ.
+        rewrite hZ. assumption.
+        clear hZ.
+        rewrite PeanoNat.Nat.add_1_r.
+        intro. 
+        destruct k. all: simpl.
+        * specialize (eq_add_S (aut t) (length (cur c)) H2) as hZ.
+          rewrite hZ in hC.
+          eapply PeanoNat.Nat.lt_irrefl.
+          apply hC.
+        * specialize (eq_add_S (aut t) (k + S (length (cur c))) H2) as hZ.
+          clear H2. rewrite hZ in hC.
+          assert (hZLtK : 0 <= k). apply PeanoNat.Nat.le_0_l.
+          specialize (PeanoNat.Nat.le_lt_add_lt) as hX.
+          specialize (hX 0 k (S (length (cur c))) (length (cur c)) hZLtK).
+          rewrite PeanoNat.Nat.add_comm in hX.
+          rewrite PeanoNat.Nat.add_0_r in hX.
+          specialize (hX hC).
+          now apply (PeanoNat.Nat.nlt_succ_diag_l (length (cur c))).
   }
   assert (hCurEq : cur c0 = cur c'). now cbn.
   specialize (correctness_trans_reaction (stm t) c0 c' g0 g' alp hEq H1 hCurEq hR) as hX.
@@ -387,7 +424,7 @@ Proof.
       cbn.
       unfold g0 in hX. simpl in hX.
       rewrite H. eapply hX.
-  Admitted.
+  Qed.
 
 Definition translate_transition_list offset trs : promela :=
   fold_right 

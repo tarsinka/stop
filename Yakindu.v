@@ -147,7 +147,8 @@ Definition TransitionSemantics c t c' : Prop :=
     NatMap.find 0 (sig (ygam c)) = Some (evt t)     /\
     boole_interp (grd t) (sig (ygam c)) = true      /\ (* la garde de [t] tient sous le contexte [c] *)
     YakinduReactionSem (ygam c) (stm t) (ygam c')   /\ (* appel à la sémantique de la réaction de [t] *)
-    Lists_eq_with (cur c') (cur c) (aut t) (dst t).       (* appel au changement d'état *)
+    Lists_eq_with (cur c') (cur c) (aut t) (dst t)  /\ (* appel au changement d'état *)
+    aut t < length (cur c).
 
 Inductive TransitionSem (c : YContext) : list YakinduTrans -> YContext -> Prop :=
 | ts_nil  : forall c', c = c' -> TransitionSem c [] c'
