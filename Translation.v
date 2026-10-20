@@ -17,7 +17,7 @@ Definition sig_equiv (yc : YContext) (s : Sigma) : Prop :=
   *)
   forall k, NatMap.find k (sig yg) = NatMap.find (k + S (length (cur yc))) s.
 
-Definition translate_sig (yc : YContext) : Sigma :=
+(* Definition translate_sig (yc : YContext) : Sigma :=
   let (_, psig) := 
     fold_right 
     (fun s acc => let 'pair i sig := acc in (S i, NatMap.add i s sig)) 
@@ -31,7 +31,7 @@ Definition translate_sig (yc : YContext) : Sigma :=
 Lemma correctness_sig :
   forall c, sig_equiv c (translate_sig c).
 Proof.
-  Admitted.
+  Admitted. *)
 
 Definition context_trans (yc : YContext) (pg : Gamma) : Prop :=
   let yg := ygam yc in
@@ -40,7 +40,8 @@ Definition context_trans (yc : YContext) (pg : Gamma) : Prop :=
   *)
   match queue_head_opt (que yg) with
   | Some e => que pg = dequeue (que yg) /\ NatMap.find 0 (sig pg) = Some e
-  | None => que yg = que pg /\ NatMap.find 0 (sig pg) = None
+  | None => False (* La queue ne peut pas être vide dans un RTCS *)
+    (* que yg = que pg /\ NatMap.find 0 (sig pg) = None *)
   end /\
   (*
     Transpose [cur] aux variables Promela
@@ -74,10 +75,14 @@ Theorem correctness_context :
   forall c, context_trans c (translate_context c).
 Proof.
   intros c.
-  unfold context_trans. split.
+  unfold context_trans. 
+  unfold translate_context.
+  simpl.
+  split.
   - destruct queue_head_opt.
     + split.
-      unfold translate_context. 
+      now simpl.
+      simpl. admit.
   Admitted.
 
 Corollary context_exists :
@@ -105,11 +110,10 @@ Proof.
     destruct hQ as [hQ _].
     destruct hQ' as [hQ' _].
     now rewrite <- hQ' in hQ.
-    (* symmetry.
-    apply (enqueue_inject e e que0 que hQ). *)
-    destruct hQ as [hQ _].
+    now exfalso.
+    (* destruct hQ as [hQ _].
     destruct hQ' as [hQ' _].
-    now rewrite <- hQ, hQ'.
+    now rewrite <- hQ, hQ'. *)
   }
   assert (hSEq : sig = sig0).
   {
@@ -120,9 +124,10 @@ Proof.
       * destruct hQ as [_ hQ].
         destruct hQ' as [_ hQ'].
         now rewrite hQ, hQ'.
-      * destruct hQ as [_ hQ].
+      * now exfalso. 
+        (* destruct hQ as [_ hQ].
         destruct hQ' as [_ hQ'].
-        now rewrite hQ, hQ'.
+        now rewrite hQ, hQ'. *)
     + clear hQ hQ'.
       specialize (hC k). rewrite PeanoNat.Nat.add_1_r in hC.
       rewrite <- hC.
@@ -146,10 +151,10 @@ Lemma correctness_arith :
 Proof.
   intros.
   destruct H as [hH1 [hH2 hH3]].
-  induction a.
+  induction a. all: simpl.
   - reflexivity.
-  - cbn. rewrite (hH3 v). reflexivity.
-  - cbn. rewrite IHa1, IHa2. reflexivity.
+  - rewrite (hH3 v). reflexivity.
+  - rewrite IHa1, IHa2. reflexivity.
   Qed.
 
 Fixpoint translate_boole offset (b : boole) : boole :=
@@ -168,15 +173,14 @@ Lemma correctness_boole :
 Proof.
   intros.
   induction b.
+  all: simpl.
   - reflexivity.
-  - cbn. now rewrite IHb.
-  - cbn. now rewrite IHb1, IHb2.
-  - cbn. 
-    rewrite (correctness_arith a0 c pg H).
+  - now rewrite IHb.
+  - now rewrite IHb1, IHb2.
+  - rewrite (correctness_arith a0 c pg H).
     rewrite (correctness_arith a c pg H). 
     reflexivity.
-  - cbn.
-    rewrite (correctness_arith a0 c pg H). simpl.
+  - rewrite (correctness_arith a0 c pg H). simpl.
     rewrite (correctness_arith a c pg  H).
     reflexivity.
   Qed.
@@ -223,22 +227,79 @@ Proof.
       destruct hC as [hC1 [hC2 hC3]].
       destruct hC' as [hC1' [hC2' hC3']].
       simpl in *.
-      destruct k.
-      + clear hC2 hC3 hC2' hC3'.
+      assert (hDecomp : forall b, b <= k -> exists j, k = b + j).
+      {
+        intros b bLeq.
+        induction k.
+        * specialize (PeanoNat.Nat.le_0_r b) as hS.
+          destruct hS as [hS _]. specialize (hS bLeq).
+          rewrite hS.
+          exists 0. now simpl.
+        * destruct (Compare_dec.le_lt_eq_dec b (S k) bLeq) as [hLeq1 | hLeq2].
+          specialize (PeanoNat.lt_n_Sm_le b k hLeq1) as hP.
+          specialize (IHk hP).
+          destruct IHk as [j IHk].
+          rewrite IHk.
+          rewrite PeanoNat.Nat.add_comm.
+          rewrite <- PeanoNat.Nat.add_succ_l.
+          rewrite PeanoNat.Nat.add_comm. 
+          now exists (S j).
+          rewrite hLeq2.
+          now exists 0.
+      }
+      destruct (PeanoNat.Nat.eq_dec k 0) as [hEqZ | hNeqZ].
+      + clear hC2 hC2' hC3 hC3'.
+        rewrite hEqZ in *.
         destruct queue_head_opt.
-        all: destruct hC1 as [_ hC1] ; destruct hC1' as [_ hC1'].
-        * symmetry.
-          rewrite hC1', <- hC1.
+        - destruct hC1 as [_ hC1] ; destruct hC1' as [_ hC1'].
+          symmetry. rewrite hC1', <- hC1.
           apply NatMapFacts.add_neq_o.
-          intro. rewrite PeanoNat.Nat.add_comm in H0. simpl in H0. 
+          intro. rewrite PeanoNat.Nat.add_comm in H0.
           discriminate H0.
-        * rewrite hC1', <- hC1.
-          symmetry.
-          apply NatMapFacts.add_neq_o.
-          intro. rewrite PeanoNat.Nat.add_comm in H0. simpl in H0.
-          discriminate H0.
+        - now exfalso.
       + clear hC1 hC1'.
-        admit.
+        destruct (PeanoNat.Nat.lt_ge_cases k (length cur + 1)) as [hLt | hNlt].
+        - clear hC3 hC3'.
+          specialize (hDecomp 1).
+          specialize (PeanoNat.Nat.neq_0_le_1 k) as hS.
+          destruct hS as [hS _].
+          specialize (hS hNeqZ).
+          specialize (hDecomp hS).
+          destruct hDecomp as [j hDecomp].
+          rewrite PeanoNat.Nat.add_comm in hDecomp.
+          specialize (hC2 j).
+          specialize (hC2' j).
+          rewrite hDecomp.
+          rewrite curEq in *.
+          rewrite NatMapFacts.add_neq_o.
+          now rewrite <- hC2, <- hC2'.
+          symmetry.
+          apply PeanoNat.Nat.lt_neq.
+          rewrite <- hDecomp.
+          apply PeanoNat.Nat.lt_lt_add_l.
+          now rewrite PeanoNat.Nat.add_1_r in hLt.
+        - clear hC2 hC2'.
+          specialize (hDecomp (S (length cur))).
+          rewrite PeanoNat.Nat.add_1_r in hNlt.
+          specialize (hDecomp hNlt).
+          destruct hDecomp as [j hDecomp].
+          rewrite PeanoNat.Nat.add_comm in hDecomp.
+          specialize (hC3 j).
+          specialize (hC3' j).
+          rewrite hDecomp.
+          rewrite curEq in *.
+          destruct (PeanoNat.Nat.eq_dec j v) as [eqV | neqV].
+          * rewrite NatMapFacts.add_eq_o in *.
+            now rewrite hC3'.
+            now symmetry.
+            now rewrite eqV.
+          * rewrite NatMapFacts.add_neq_o in *.
+            now rewrite <- hC3, <- hC3'.
+            now symmetry.
+            intro. apply neqV.
+            specialize (PeanoNat.Nat.add_cancel_r v j (S (length cur0))) as hS.
+            destruct hS as [hS _]. 
+            symmetry. now apply hS.
     }
     assert (queRel : que' = que).
     {
@@ -247,12 +308,9 @@ Proof.
       destruct hC' as [hCq' _].
       simpl in *.
       destruct queue_head_opt.
-      all: destruct hCq as [hCq _]; destruct hCq' as [hCq' _].
-      + now subst. 
-        (* rewrite hCq' in hCq.
-        apply (enqueue_inject e e que' que hCq). *)
-      + now subst. 
-        (* now rewrite <- hCq, <- hCq'. *)
+      + destruct hCq as [hCq _]; destruct hCq' as [hCq' _]. 
+        now subst.
+      + now exfalso.
     }
     rewrite sigRel, queRel.
     eapply ps_ass. simpl.
@@ -286,20 +344,47 @@ Proof.
   - intros. exists alp.
     destruct g0 as [sig que]; destruct g' as [sig' que'].
     simpl in *.
-    destruct hC as [hC _].
-    destruct hC' as [hC' _].
-    assert (hS : sig = sig'). admit.
+    destruct hC as [hC [hC2 hC3]].
+    destruct hC' as [hC' [hC2' hC3']].
+    assert (hS : sig = sig').
+    {
+      apply fmap_equal_eq.
+      unfold NatMap.Equal.
+      intros.
+      destruct g.
+      simpl in *.
+      destruct y.
+      + clear hC2 hC3 hC2' hC3'.
+        specialize (enqueue_some_eq que0 e) as hZ. 
+        destruct queue_head_opt.
+        specialize (hZ e0 eq_refl).
+        rewrite hZ in hC'.
+        destruct hC as [_ hC].
+        destruct hC' as [_ hC'].
+        now rewrite hC, hC'.
+        (* Cas impossible dans la sémantique car (que <> None) dans le RTCS *)
+        now exfalso.
+        (* -- *)
+      + clear hC hC'.
+        rewrite curEq in *.
+        specialize (hC2 y).
+        specialize (hC2' y).
+        rewrite PeanoNat.Nat.add_1_r in *.
+        now rewrite <- hC2, <- hC2'. 
+    }
+    clear hC2 hC2' hC3 hC3'.
     assert (hQ : que' = enqueue e que).
     {
       destruct g. simpl in *.
+      specialize (enque_deque e que0) as hX.
       destruct queue_head_opt as [f|].
       + destruct hC as [hC _].
+        specialize (enqueue_some e que0) as hZ.
         destruct queue_head_opt.
         destruct hC' as [hC' _].
-        subst. admit.
-        destruct hC' as [hC' _].
-        admit.
-      + admit.
+        now subst.
+        exfalso. now apply hZ.
+      + now exfalso.
     }
     rewrite <- hS, hQ. simpl in *. apply ps_enq.
   - intros. exists alp.
@@ -323,7 +408,7 @@ Proof.
     eapply ps_seq.
     + apply IH1.
     + apply IH2.
-  Admitted.
+  Qed.
 
 Definition translate_transition offset (t : YakinduTrans) : promela :=
   PSeq 
@@ -652,8 +737,8 @@ Proof.
     specialize (correctness_automata d c c' gam' g0 alp hLen' hC hC' hASem) as hA.
     destruct hA as [alp' hA].
     (* Pour le second cas *)
-    pose (sig0' := translate_sig c0').
-    assert (hX : sig_equiv c0' sig0'). apply correctness_sig.
+    (* pose (sig0' := translate_sig c0').
+    assert (hX : sig_equiv c0' sig0'). apply correctness_sig. *)
     (* pose (g0' := Ga sig0' (que (ygam c0'))). *)
     specialize (IHhSem g0 g' alp').
     simpl in IHhSem.

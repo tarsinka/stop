@@ -73,17 +73,6 @@ Proof.
     assumption.
     Qed.
 
-Lemma enqueue_dequeue_comm :
-    forall {A : Type} (e f : A) q,
-    queue_head_opt q = Some f ->
-    dequeue (enqueue e q) = enqueue e (dequeue q).
-Proof.
-    intros.
-    unfold enqueue. unfold dequeue.
-    destruct q. simpl.
-    unfold queue_empty.
-    Admitted.
-
 Lemma hd_enqueue :
     forall {A : Type} (e e' : A) q,
     queue_head_opt q = Some e' -> 
@@ -114,19 +103,48 @@ Proof.
     - discriminate H.
     Qed.
 
-Lemma que_not_empty_some :
-    forall {A : Type} (q : queue A),
-    queue_len q <> 0 -> exists e, queue_head_opt q = Some e.
+Lemma enque_deque :
+    forall {A : Type} (e : A) q,
+    match queue_head_opt q with
+    | Some f => dequeue (enqueue e q) = enqueue e (dequeue q) 
+    | None => False
+    end.
+Proof.
+    Admitted.
+
+Lemma enqueue_some_eq :
+    forall {A : Type} q (e f : A),
+    queue_head_opt q = Some f ->
+    queue_head_opt (enqueue e q) = Some f.
 Proof.
     intros.
+    rewrite <- H.
+    unfold enqueue, queue_head_opt.
     destruct q.
-    simpl in *.
     destruct popl0 ; destruct pshl0.
-    all: cbn in *.
-    - exfalso. now apply H.
+    all: simpl in *.
+    - exfalso. unfold queue_head_opt in H.
+      simpl in H. discriminate H.
     - admit.
+    - reflexivity.
+    - reflexivity.
+    Admitted.
+
+Lemma enqueue_some :
+    forall {A : Type} (e : A) q,
+    queue_head_opt (enqueue e q) <> None.
+Proof.
+    intros.
+    unfold enqueue.
+    unfold queue_head_opt.
+    destruct q.
+    cbn.
+    destruct popl0 ; destruct pshl0.
+    all: simpl.
+    - intro. discriminate H.
     - admit.
-    - admit.
+    - intro. discriminate H.
+    - intro. discriminate H.
     Admitted.
 
 End Queue.

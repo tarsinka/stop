@@ -167,25 +167,4 @@ Inductive PromelaSemantics : PValue -> promela -> PValue -> Prop :=
 
 Notation "c ⊢ p ⇓ c'" := (PromelaSemantics c p c') (at level 17).
 
-(* Definition sem_example : c0 ⊢ p1 ⇓ c1.
-Proof.
-    unfold p1.
-    remember (Pv (NatMap.add 0 3 (sig c0)) (que c0) (alp c0)) as org'.
-    apply ps_seq with org'.
-    - apply pe_ass.
-    - rewrite Heqorg'. apply ps_ass. now cbn.
-    - apply ps_seq with (org' := Pv (sig org') (enqueue 2 (que org')) (alp org')).
-      + apply pe_enq.
-      + rewrite Heqorg'. cbn. unfold q0. unfold queue_nil. 
-        apply (ps_enq (Cst 2)).
-        now cbn.
-      + rewrite Heqorg'. cbn. unfold c1. 
-        assert (hP : q0 = dequeue (enqueue 2 q0)). now cbn.
-        rewrite hP.
-        unfold s1.
-        apply ps_deq.
-        unfold is_head_of. 
-        split. all: now cbn.
-    Qed. *)
-
 End Syntax.
