@@ -1,11 +1,12 @@
 Require Import Queue.
-From Stdlib Require Import FSets.FMapList.
+From Stdlib Require Import FSets.FMapInterface FSets.FMapList.
 From Stdlib Require Import FSets.FMapFacts.
 From Stdlib Require Import Structures.OrderedTypeEx.
 From Stdlib Require Import Logic.ProofIrrelevance.
 
 Module NatMap := FMapList.Make(Nat_as_OT).
 Module NatMapFacts := FMapFacts.WFacts(NatMap).
+Module NatMapProps := WProperties_fun Nat_as_OT NatMap.
 
 Lemma fmap_ext : 
     forall (m m' : NatMap.t nat), NatMap.this m = NatMap.this m' -> m = m'.

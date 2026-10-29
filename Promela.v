@@ -22,7 +22,7 @@ Inductive promela : Type :=
 Notation "s ;; t" := (PSeq s t) (at level 16, right associativity).
 
 Definition CurrentEventVar := Var 0.
-Definition CurrentStateVar a := Var (a + 1).
+Definition CurrentStateVar a := Var (1 + a).
 
 Definition p0 : promela := PSeq (PAssign 0 (Cst 3)) (PEnqueue 2).
 Definition p1 : promela := PAssign 0 (Cst 3) ;; PEnqueue 2 ;; PDequeue 0.
