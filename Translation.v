@@ -10,33 +10,6 @@ Import ListNotations.
 
 Section Translation.
 
-(* Definition sig_equiv (yc : YContext) (s : Sigma) : Prop :=
-  let yg := ygam yc in
-  (forall i, nth_error (cur yc) i = NatMap.find (i + 1) s) /\
-  (*
-    Transpose l'assignation des variables Yakindu vers celle des variables Promela
-  *)
-  forall k, NatMap.find k (sig yg) = NatMap.find (k + S (length (cur yc))) s.
-
-Definition context_trans (yc : YContext) (pg : Gamma) : Prop :=
-  let yg := ygam yc in
-  (*
-    Assure l'égalité des queues
-  *)
-  match queue_head_opt (que yg) with
-  | Some e => que pg = dequeue (que yg) /\ NatMap.find 0 (sig pg) = Some e
-  | None => False (* La queue ne peut pas être vide dans un RTCS *)
-    (* que yg = que pg /\ NatMap.find 0 (sig pg) = None *)
-  end /\
-  (*
-    Transpose [cur] aux variables Promela
-  *)
-  (forall i, nth_error (cur yc) i = NatMap.find (i + 1) (sig pg)) /\
-  (*
-    Transpose l'assignation des variables Yakindu vers celle des variables Promela
-  *)
-  forall k, NatMap.find k (sig yg) = NatMap.find (k + S (length (cur yc))) (sig pg). *)
-
 (*
   Equivalence des contextes
 *)
@@ -50,7 +23,7 @@ Definition context_queue_equiv (yc : YContext) (pg : Gamma) : Prop :=
   end.
 
 Definition context_cur_equiv (yc : YContext) (psig : Sigma) : Prop :=
-  forall i, nth_error (cur yc) i = NatMap.find (S i) psig.
+  forall i, i < length (cur yc) -> nth_error (cur yc) i = NatMap.find (S i) psig.
 
 Definition context_sig_equiv (yc : YContext) (psig : Sigma) : Prop :=
   let yg := ygam yc in
@@ -141,7 +114,7 @@ Proof.
 Lemma context_cur_correctness :
   forall c, context_cur_equiv c (translate_context_cur c).
 Proof.
-  intros.
+  intros c i _.
   unfold context_cur_equiv, translate_context_cur.
   apply translate_shift_corr with (l := cur c) (base := 1).
   Qed.
@@ -184,6 +157,64 @@ Proof.
   Qed.
 
 (*
+  Le lemme [out_of_range_shift_list] énonce 
+  que, pour toute liste l, une clef supérieure 
+  à [base] + length [l] ne peut pas exister dans
+  l'assignation construite par [translate_shift_list].
+*)
+
+Lemma out_of_range_shift_list :
+  forall l base k,
+  NatMap.In (base + length l + k) (translate_shift_list base l) -> False.
+Proof.
+  intros l.
+  induction l ; simpl.
+  - intros. now apply (NatMapFacts.empty_in_iff nat (base + 0 + k)).
+  - intros. 
+    specialize (IHl (S base) k).
+    apply NatMapFacts.add_in_iff in H.
+    destruct H ; [lia|].
+    apply IHl.
+    replace (base + S (length l) + k) with (S base + length l + k) in H.
+    assumption. lia.
+  Qed.
+
+(*
+  Le lemme [out_of_range_cur] est le cas particulier
+  de [out_of_range_shift_list] où [l] est cur [c] et
+  base est 1.
+*)
+
+Lemma out_of_range_cur :
+  forall c k,
+  NatMap.In (S (length (cur c)) + k) (translate_context_cur c) -> False.
+Proof.
+  intros c k.
+  apply (out_of_range_shift_list (cur c) 1 k).
+  Qed.
+
+Lemma nnone_in_range :
+  forall l base k,
+  k < length l -> 
+  NatMap.find (base + k) (translate_shift_list base l) = None -> 
+  False.
+Proof.
+  intros l.
+  induction l ; simpl.
+  - intros base k H.
+    exfalso. now apply (PeanoNat.Nat.nlt_0_r k).
+  - destruct k ; simpl.
+    + intros H.
+      rewrite NatMapFacts.add_eq_o ; [|lia]. 
+      intro. discriminate H0.
+    + intros H.
+      apply PeanoNat.lt_S_n in H.
+      specialize (IHl (S base) k H).
+      replace (base + S k) with (S base + k) ; [|lia].
+      rewrite NatMapFacts.add_neq_o ; [assumption|lia].
+  Qed.
+
+(*
   Correction de la construction du contexte Promela depuis 
   le contexte Yakindu
 *)
@@ -194,60 +225,127 @@ Proof.
   intros.
   unfold context_equiv.
   split.
-  - unfold translate_context.
-  Admitted.
-
-(* Definition translate_context (yc : YContext) : Gamma :=
-  let ygam := ygam yc in
-  Ga
-  (let psig := match queue_head_opt (que ygam) with
-  | Some e => NatMap.add 0 e (NatMap.empty nat)
-  | None => NatMap.empty nat 
-  end in
-  let (_, psig) := 
-    fold_right 
-    (fun s acc => let 'pair i sig := acc in (S i, NatMap.add i s sig)) 
-    (pair 1 psig) (cur yc) in
-    fold_right
-    (fun el sig => 
-      let 'pair k v := el in
-      NatMap.add (k + S (length (cur yc))) v sig)
-    psig (NatMap.elements (sig ygam)))
-  (dequeue (que ygam)).
-
-Theorem correctness_context :
-  forall c, context_trans c (translate_context c).
-Proof.
-  intros c.
-  unfold context_trans, translate_context. 
-  simpl.
-  split.
-  - destruct queue_head_opt.
-    + split.
-      now simpl.
-      induction (cur c) ; induction NatMap.elements.
-      all: simpl.
-      * rewrite NatMapFacts.add_eq_o ; reflexivity.
-      * destruct a.
-        rewrite NatMapFacts.add_neq_o.
-        now simpl in IHl.
-        intro. rewrite PeanoNat.Nat.add_1_r in H.
-        discriminate H.
-      * simpl in IHl.
-        Search NatMap.key.
-      Search fold_right.
-        admit.
-      * simpl in *.
-        destruct a0.
-        admit.
+  - unfold translate_context, translate_context_queue, context_queue_equiv.
+    simpl.
+    destruct queue_head_opt.
+    split ; [reflexivity |].
+    + apply NatMapFacts.find_mapsto_iff.
+      do 2 (apply NatMapProps.update_mapsto_iff ; left).
+      now apply NatMap.add_1.
     + admit.
   - split.
-  Admitted. *)
+    + unfold context_cur_equiv, translate_context.
+      simpl. intros i Hlt. 
+      rewrite context_cur_correctness.
+      remember (NatMap.find (S i) (translate_context_cur c)) as o.
+      destruct o as [v|].
+      -- symmetry. apply NatMapFacts.find_mapsto_iff.
+         apply NatMapProps.update_mapsto_iff. left.
+         apply NatMapProps.update_mapsto_iff. right.
+         split.
+         apply NatMapFacts.find_mapsto_iff.
+         now symmetry.
+         intros Hne.
+         destruct queue_head_opt.
+         apply NatMapFacts.add_in_iff in Hne as [Hne | Hne].
+         lia.
+         now apply (NatMapFacts.empty_in_iff nat (S i)).
+         now apply (NatMapFacts.empty_in_iff nat (S i)).
+      -- exfalso.
+         now apply (nnone_in_range (cur c) 1 i).
+      -- assumption.
+    + unfold context_sig_equiv, translate_context.
+      intros k. simpl.
+      rewrite context_sig_correctness.
+      remember (NatMap.find (S (length (cur c)) + k) (translate_context_sig c)) as Ho.
+      destruct Ho as [v|].
+      -- symmetry. apply NatMapFacts.find_mapsto_iff.
+         apply NatMapProps.update_mapsto_iff. right.
+         split.
+         apply NatMapFacts.find_mapsto_iff.
+         now symmetry.
+         intros Hn.
+         apply NatMapProps.update_in_iff in Hn as [Hn1|Hn2].
+         now apply (out_of_range_cur c k). 
+         destruct queue_head_opt.
+         apply NatMapFacts.add_in_iff in Hn2 as [Hn2|Hn2'].
+         lia.
+         now apply (NatMapFacts.empty_in_iff nat (S (length (cur c) + k))).
+         now apply (NatMapFacts.empty_in_iff nat (S (length (cur c) + k))).
+      -- symmetry.
+         symmetry in HeqHo.
+         apply NatMapFacts.not_find_in_iff.
+         intros Hn.
+         apply NatMapProps.update_in_iff in Hn as [Hn1|Hn2].
+         * apply NatMapFacts.not_find_in_iff in HeqHo.
+           now apply HeqHo.
+         * destruct queue_head_opt.
+           apply NatMapProps.update_in_iff in Hn2 as [Hn2|Hn2'].
+           now apply (out_of_range_cur c k).
+           apply NatMapFacts.add_in_iff in Hn2' as [H|J] ; [lia | now apply (NatMapFacts.empty_in_iff nat (S (length (cur c) + k)))].
+           apply NatMapProps.update_in_iff in Hn2 as [Hn2|Hn2'].
+           now apply (out_of_range_cur c k).
+           now apply (NatMapFacts.empty_in_iff nat (S (length (cur c) + k))).
+  Admitted.
 
 Corollary context_exists :
   forall c, exists g, context_equiv c g.
 Proof.
   intros c. exists (translate_context c). apply correctness_context.
+  Qed.
+
+Lemma context_eq_sig :
+  forall c c' g g',
+  c = c' ->
+  context_equiv c g ->
+  context_equiv c' g' ->
+  sig g = sig g'.
+Proof.
+  intros c c' g g' cEq [hQ [hC hS]] [hQ' [hC' hS']].
+  rewrite cEq in *.
+  apply fmap_equal_eq.
+  intros k.
+  destruct (PeanoNat.Nat.eq_dec k 0) as [eqZ|neqZ].
+  (*
+    Cas où k = 0.
+  *)
+  + unfold context_queue_equiv in *. 
+    destruct queue_head_opt.
+    * destruct hQ as [_ hQ].
+      destruct hQ' as [_ hQ'].
+      simpl in *. 
+      rewrite eqZ.
+      now rewrite hQ, hQ'.
+    * now exfalso. 
+      (* destruct hQ as [_ hQ].
+      destruct hQ' as [_ hQ'].
+      now rewrite hQ, hQ'. *)
+  + clear hQ hQ'.
+    destruct (PeanoNat.Nat.lt_ge_cases k (S (length (cur c')))) as [kLt|kGe].
+    * (*
+        Cas où k < length (cur c') + 1.
+      *)
+      destruct k ; [congruence|].
+      clear neqZ.
+      apply PeanoNat.lt_S_n in kLt.
+      specialize (hC k kLt).
+      specialize (hC' k kLt).
+      now rewrite <- hC, <- hC'.
+    * (*
+        Cas restant.
+      *)
+      clear neqZ.
+      assert (hEx : exists k', k = S (length (cur c')) + k').
+      {
+        induction kGe.
+        - exists 0. lia.
+        - destruct IHkGe.
+          exists (S x). simpl. lia.
+      }
+      destruct hEx as [k' hEx].
+      specialize (hS k').
+      specialize (hS' k').
+      now rewrite hEx, <- hS, <- hS'.
   Qed.
 
 Lemma context_eq :
@@ -258,6 +356,7 @@ Lemma context_eq :
   g = g'.
 Proof.
   intros.
+  specialize (context_eq_sig c c' g g' H H0 H1) as hSEq.
   destruct H0 as [hQ [hC hS]].
   destruct H1 as [hQ' [hC' hS']].
   destruct g. destruct g'.
@@ -274,28 +373,6 @@ Proof.
     (* destruct hQ as [hQ _].
     destruct hQ' as [hQ' _].
     now rewrite <- hQ, hQ'. *)
-  }
-  assert (hSEq : sig = sig0).
-  {
-    apply fmap_equal_eq.
-    intros k.
-    destruct k.
-    + unfold context_queue_equiv in *. 
-      destruct queue_head_opt.
-      * destruct hQ as [_ hQ].
-        destruct hQ' as [_ hQ'].
-        simpl in *. now rewrite hQ, hQ'.
-      * now exfalso. 
-        (* destruct hQ as [_ hQ].
-        destruct hQ' as [_ hQ'].
-        now rewrite hQ, hQ'. *)
-    + clear hQ hQ'.
-      specialize (hC k). 
-      (* rewrite PeanoNat.Nat.add_1_l in hC. *)
-      rewrite <- hC.
-      specialize (hC' k). 
-      (* rewrite PeanoNat.Nat.add_1_l in hC'. *)
-      now rewrite <- hC'.
   }
   now rewrite hQEq, <- hSEq.
   Qed.
@@ -431,10 +508,14 @@ Proof.
           specialize (hDecomp hS).
           destruct hDecomp as [j hDecomp].
           (* rewrite PeanoNat.Nat.add_comm in hDecomp. *)
-          specialize (hC2 j).
-          specialize (hC2' j).
+          unfold context_cur_equiv in hC2, hC2'.
+          simpl in *.
+          rewrite hDecomp in hLt.
+          apply PeanoNat.lt_S_n in hLt.
           rewrite hDecomp.
           rewrite curEq in *.
+          specialize (hC2 j hLt).
+          specialize (hC2' j hLt).          
           rewrite NatMapFacts.add_neq_o.
           simpl in *.
           now rewrite <- hC2, <- hC2'.
@@ -442,7 +523,8 @@ Proof.
           apply PeanoNat.Nat.lt_neq.
           rewrite <- hDecomp.
           rewrite <- PeanoNat.Nat.add_succ_l.
-          now apply PeanoNat.Nat.lt_lt_add_r.
+          lia.
+          (* now apply PeanoNat.Nat.lt_lt_add_r. *)
           (* now rewrite PeanoNat.Nat.add_1_r in hLt. *)
         - clear hC2 hC2'.
           specialize (hDecomp (S (length cur))).
@@ -518,15 +600,17 @@ Proof.
     simpl in *.
     destruct hC as [hC [hC2 hC3]].
     destruct hC' as [hC' [hC2' hC3']].
+    (*
+    TODO : Factoriser cette assertion (déjà présente plus haut).    
+    *)
     assert (hS : sig = sig').
     {
       apply fmap_equal_eq.
       unfold NatMap.Equal.
-      intros.
-      destruct g.
-      simpl in *.
-      destruct y.
+      intros k. destruct g. simpl in *.
+      destruct (PeanoNat.Nat.eq_dec k 0) as [eqZ|neqZ].
       + clear hC2 hC3 hC2' hC3'.
+        rewrite eqZ.
         specialize (enqueue_some_eq que0 e) as hZ. 
         unfold context_queue_equiv in *.
         simpl in *.
@@ -540,11 +624,27 @@ Proof.
         now exfalso.
         (* -- *)
       + clear hC hC'.
-        rewrite curEq in *.
-        specialize (hC2 y).
-        specialize (hC2' y).
-        (* rewrite PeanoNat.Nat.add_1_l in *. *)
-        now rewrite <- hC2, <- hC2'. 
+        destruct (PeanoNat.Nat.lt_ge_cases k (S (length cur))) as [kLt|kGe].
+        * rewrite <- curEq in *.
+          destruct k ; [congruence|].
+          apply PeanoNat.lt_S_n in kLt.
+          specialize (hC2 k kLt).
+          specialize (hC2' k kLt).
+          now rewrite <- hC2, <- hC2'.
+        * clear neqZ.
+          assert (hEx : exists k', k = S (length cur) + k').
+          {
+            induction kGe.
+            - exists 0. lia.
+            - destruct IHkGe.
+              exists (S x). simpl. lia.
+          }
+          destruct hEx as [k' hEx].
+          specialize (hC3 k').
+          specialize (hC3' k').
+          rewrite curEq in *.
+          simpl in *.
+          now rewrite hEx, <- hC3, <- hC3'.
     }
     clear hC2 hC2' hC3 hC3'.
     assert (hQ : que' = enqueue e que).
@@ -633,10 +733,11 @@ Proof.
         destruct (PeanoNat.Nat.eq_dec i (aut t)) as [hEq | hNeq].
         * rewrite hEq.
           specialize (NatMapFacts.add_eq_o (sig g)) as hZ.
-          rewrite hZ. assumption. lia.
+          rewrite hZ. intros _. assumption. lia.
         * specialize (NatMapFacts.add_neq_o (sig g)) as hZ.
           rewrite hZ. simpl. rewrite (hC2 hNeq).
-          now rewrite H0. symmetry.
+          rewrite <- H. intros hLt. 
+          now rewrite (H0 hLt). symmetry.
           intro. apply hNeq. 
           repeat rewrite PeanoNat.Nat.add_1_r in H2. 
           now apply (eq_add_S).
@@ -775,6 +876,21 @@ with translate_state offset (s : YakinduState) {struct s} : promela :=
     ats 
   end.
 
+Lemma nth_error_lt :
+  forall {A : Type} l n (v : A),
+  nth_error l n = Some v -> n < length l.
+Proof.
+  intros A l.
+  induction l.
+  - destruct n ; discriminate.
+  - intros n v H. 
+    destruct n.
+    + apply PeanoNat.Nat.lt_0_succ.
+    + simpl in H. simpl.
+      apply (PeanoNat.Nat.succ_lt_mono n).
+      now apply (IHl n v).
+  Qed.
+
 Theorem correctness_state :
   forall s c c' g g' alp,
   length (cur c) = length (cur c') ->
@@ -819,7 +935,7 @@ Proof.
       apply correctness_automata.  
       simpl in IHdms. rewrite H3. apply IHdms.
   - intros a c c' g g' alp hLen hC hC' hSem.
-    destruct a as [n sts]. 
+    destruct a as [n sts].
     induction sts.
     all: simpl ; inversion hSem.
     + eexists.
@@ -837,11 +953,23 @@ Proof.
         unfold context_cur_equiv in hC.
         rewrite <- (hC n). rewrite hI.
         apply PeanoNat.Nat.eqb_refl.
+        inversion hSem. 
+        destruct H9.
+        destruct H9 as [hLt _].
+        apply (nth_error_lt (cur c) n n1 hLt).
+        destruct H9 as [e [hLt _]].
+        apply (nth_error_lt (cur c) n e hLt).
         apply ps_grd_true. cbn.
         destruct hC as [_ [hC _]].
         rewrite <- (hC n). rewrite hI. 
         apply PeanoNat.Nat.eqb_refl.
-        simpl in correctness_state. 
+        simpl in correctness_state.
+        inversion hSem. 
+        destruct H9.
+        destruct H9 as [hLt _].
+        apply (nth_error_lt (cur c) n n1 hLt).
+        destruct H9 as [e [hLt _]].
+        apply (nth_error_lt (cur c) n e hLt).
         rewrite H1. simpl. apply correctness_state.
       * destruct H3 as [e [hCurS [hNotSid H3]]]. 
         specialize (IHsts H3).
@@ -852,6 +980,12 @@ Proof.
         destruct hC as [_ [hC _]].
         rewrite <- (hC n). rewrite hCurS. 
         now apply PeanoNat.Nat.eqb_neq.
+        inversion hSem. 
+        destruct H10.
+        destruct H10 as [hLt _].
+        apply (nth_error_lt (cur c) n n1 hLt).
+        destruct H10 as [w [hLt _]].
+        apply (nth_error_lt (cur c) n w hLt).
         eapply ps_seq. apply ps_els.
         apply IHsts.
   Admitted.
@@ -910,7 +1044,7 @@ Proof.
       unfold context_cur_equiv.
       intros. simpl.
       specialize (hCur i).
-      rewrite NatMapFacts.add_neq_o. assumption.
+      rewrite NatMapFacts.add_neq_o. apply (hCur H).
       lia. 
       (* intro. rewrite PeanoNat.Nat.add_comm in H. cbn in H. discriminate H. *)
       (* destruct hSig as [_ hSig]. *)
@@ -945,7 +1079,7 @@ Proof.
       intros.
       destruct hC' as [_ [hC' _]].
       unfold context_cur_equiv in hC'.
-      specialize (hC' i). simpl. assumption.
+      specialize (hC' i). simpl. apply (hC' H).
     }
     assert (hS : context_sig_equiv c0' (sig g0)).
     {
