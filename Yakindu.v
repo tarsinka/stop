@@ -164,7 +164,7 @@ Inductive YakinduASem (c : YContext) : YakinduAutomata -> YContext -> Prop :=
     forall n sts sid la lt c',
     n < length (cur c) ->
     let s := State sid la lt in
-    (nth_error (cur c) n = Some sid -> nth_error sts sid = Some s -> YakinduSSem c s c') -> 
+    (nth_error (cur c) n = Some sid -> YakinduSSem c s c') -> 
     (nth_error (cur c) n <> Some sid -> YakinduASem c (Automata n sts) c') ->
     YakinduASem c (Automata n (s :: sts)) c'
 with YakinduAListSem (c : YContext) : list YakinduAutomata -> YContext -> Prop :=

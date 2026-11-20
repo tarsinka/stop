@@ -508,7 +508,6 @@ Proof.
           specialize (hS hNeqZ).
           specialize (hDecomp hS).
           destruct hDecomp as [j hDecomp].
-          (* rewrite PeanoNat.Nat.add_comm in hDecomp. *)
           unfold context_cur_equiv in hC2, hC2'.
           simpl in *.
           rewrite hDecomp in hLt.
@@ -539,12 +538,10 @@ Proof.
             rewrite <- hC3'. 
             rewrite NatMapFacts.add_eq_o ; reflexivity. 
             now symmetry.
-            (* now rewrite eqV. *)
           * rewrite NatMapFacts.add_neq_o in *.
             simpl in *.
             rewrite <- hC3, <- hC3'.
             rewrite NatMapFacts.add_neq_o ; [reflexivity | now symmetry].
-            (* now symmetry. *)
             intro. apply neqV.
             specialize (PeanoNat.Nat.add_cancel_l v j (S (length cur0))) as hS.
             destruct hS as [hS _]. 
@@ -810,7 +807,6 @@ Proof.
     rewrite hEq.
     apply ps_skp.
   - inversion hTSem.
-    (* destruct H2. *)
     remember (boole_interp (grd a) (sig (ygam c))) as hGuard.
     destruct hGuard ; subst.
     + clear H3.
@@ -833,7 +829,6 @@ Proof.
       * apply hX.
     + clear H1. 
       specialize (H3 eq_refl).
-      (* destruct H3. *)
       specialize (IHtrs H3).
       destruct IHtrs as [alp' IHtrs].
       exists alp'.
@@ -923,9 +918,9 @@ Proof.
       now specialize (H1 eq_refl).
   Qed.
 
-Lemma test :
+(* Lemma test :
   forall (sts : list YakinduState) sid s, nth_error sts sid = Some s.
-Proof. Admitted.
+Proof. Admitted. *)
 
 Theorem yak_que_len_alist :
   forall c c' ams,
@@ -951,9 +946,9 @@ Proof.
     + destruct nth_error.
       destruct (PeanoNat.Nat.eq_dec s0 sid) ; subst.
       * clear H1 H2.
-        assert (Hcurs : nth_error sts sid = Some s).
-        { apply test. }
-        specialize (H0 eq_refl Hcurs).
+        (* assert (Hcurs : nth_error sts sid = Some s).
+        { apply test. } *)
+        specialize (H0 eq_refl).
         apply (yak_que_len_state c c' s H0).
       * clear H0 H1.
         assert (hSome : Some s0 <> Some sid).
@@ -1051,11 +1046,11 @@ Proof.
       -- destruct (PeanoNat.Nat.eq_dec s0 sid). subst.
          * elim hC. intros _ [hCur _].
            specialize (hCur n H).
-           assert (hstsSome : nth_error sts0 sid = Some s).
+           (* assert (hstsSome : nth_error sts0 sid = Some s).
            {
             apply test.
-           }
-           specialize (H0 eq_refl hstsSome).
+           } *)
+           specialize (H0 eq_refl).
            specialize (correctness_state s c c' g g' alp hLen qLt qLt' hC hC' H0).
            destruct correctness_state as [alp' correctness_state].
            exists alp'.
