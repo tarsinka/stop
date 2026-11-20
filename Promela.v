@@ -167,4 +167,9 @@ Inductive PromelaSemantics : PValue -> promela -> PValue -> Prop :=
 
 Notation "c ⊢ p ⇓ c'" := (PromelaSemantics c p c') (at level 17).
 
+Theorem ps_seq_trans :
+    forall c c' p q r, c ⊢ PSeq (PSeq p q) r ⇓ c' <-> c ⊢ PSeq p (PSeq q r) ⇓ c'.
+Proof.
+    Admitted.
+    
 End Syntax.

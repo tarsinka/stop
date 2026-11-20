@@ -18,7 +18,7 @@ Definition queue_nil {A : Type} : queue A := Que [] [].
 Definition queue_len {A : Type} (q : queue A) :=
     match q with Que popl pshl => length popl + length pshl end.
 
-Definition queue_empty {A : Type} (q : queue A) := Nat.eqb (queue_len q) 0.
+Definition queue_empty {A : Type} (q : queue A) := queue_len q =? 0.
 
 Definition queue_roll {A : Type} (q : queue A) := Que (List.rev (pshl q)) [].
 
@@ -90,17 +90,34 @@ Proof.
     Qed.
 
 Lemma que_empty_none : 
-    forall {A : Type} (q : queue A), queue_len q = 0 -> queue_head_opt q = None.
+    forall {A : Type} (q : queue A), queue_len q = 0 <-> queue_head_opt q = None.
 Proof.
     intros.
-    destruct q.
-    simpl in *.
-    destruct popl0 ; destruct pshl0.
-    all: cbn in *.
-    - reflexivity.
-    - discriminate H.
-    - discriminate H.
-    - discriminate H.
+    split.
+    + intros. destruct q.
+      simpl in *.
+      destruct popl0 ; destruct pshl0.
+      all: cbn in *.
+      - reflexivity.
+      - discriminate H.
+      - discriminate H.
+      - discriminate H.
+    + intros. destruct q.
+      destruct popl0 ; destruct pshl0.
+      all: simpl in *.
+      - reflexivity.
+      - cbn in H. exfalso.
+        assert (H_not_nil : rev pshl0 ++ [a] <> []).
+        {
+            intro Hnil.
+            apply app_eq_nil in Hnil as [_ Hnil].
+            discriminate Hnil.
+        }
+        destruct (rev pshl0 ++ [a]).
+        now apply H_not_nil.
+        cbn in H. discriminate H.
+      - discriminate H.
+      - discriminate H.
     Qed.
 
 Lemma enque_deque :

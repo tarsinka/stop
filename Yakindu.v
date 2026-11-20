@@ -154,34 +154,39 @@ Inductive TransitionSem (c : YContext) : list YakinduTrans -> YContext -> Prop :
 | ts_nil  : forall c', c = c' -> TransitionSem c [] c'
 | ts_fire : 
     forall t trs c',
-    TransitionSemantics c t c' \/ 
-    (boole_interp (grd t) (sig (ygam c)) = false /\ TransitionSem c trs c') ->
+    (boole_interp (grd t) (sig (ygam c)) = true -> TransitionSemantics c t c') ->
+    (boole_interp (grd t) (sig (ygam c)) = false -> TransitionSem c trs c') ->
     TransitionSem c (t :: trs) c'.
 
 Inductive YakinduASem (c : YContext) : YakinduAutomata -> YContext -> Prop :=
 | yas_nil : forall n c', c = c' -> YakinduASem c (Automata n []) c'
 | yas_atn : 
     forall n sts sid la lt c',
+    n < length (cur c) ->
     let s := State sid la lt in
-    (nth_error (cur c) n = Some sid /\ nth_error sts sid = Some s /\ YakinduSSem c s c') \/ 
-    (exists e, nth_error (cur c) n = Some e /\ e <> sid /\ YakinduASem c (Automata n sts) c') ->
+    (nth_error (cur c) n = Some sid -> nth_error sts sid = Some s -> YakinduSSem c s c') -> 
+    (nth_error (cur c) n <> Some sid -> YakinduASem c (Automata n sts) c') ->
     YakinduASem c (Automata n (s :: sts)) c'
 with YakinduAListSem (c : YContext) : list YakinduAutomata -> YContext -> Prop :=
 | ys_nil  : forall c', c = c' -> YakinduAListSem c [] c'
 | ys_cons : 
     forall a ats c0 c',
     length (cur c) = length (cur c0) ->
-    YakinduASem c a c0 -> 
+    YakinduASem c a c0 ->
     YakinduAListSem c0 ats c' -> 
     YakinduAListSem c (a :: ats) c'
 with YakinduSSem (c : YContext) : YakinduState -> YContext -> Prop :=
-| ys_ste : 
+| ys_ste :
     forall n dms trs c' c'', 
-    YakinduAListSem c dms c' ->
-    TransitionSem c' trs c'' ->
+    YakinduAListSem c dms c' -> (* Exécution des sous-automates de l'état *)
+    TransitionSem c' trs c'' -> (* Exécution d'une possible transition de l'état *)
     YakinduSSem c (State n dms trs) c''.
 
 Notation "c ⊢ d ⇓ᵢ c'" := (YakinduASem c d c') (at level 16).
+
+Scheme      YakinduASem_mut     := Induction for YakinduASem Sort Prop
+    with    YakinduAListSem_mut := Induction for YakinduAListSem Sort Prop
+    with    YakinduSSem_mut     := Induction for YakinduSSem Sort Prop.
 
 Inductive YakinduRtcsSem (c : YContext) : YakinduAutomata -> YContext -> Prop := 
 | ys_rtcs_empty : (* lorsque la queue des événements est vide, il n'y a rien à faire *)
