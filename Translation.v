@@ -1100,7 +1100,6 @@ Theorem correctness_rtcs :
   forall a c c' g g' alp,
   length (cur c) = length (cur c') ->
   que (ygam c) = que g ->
-  queue_len (que (ygam c)) > 0 ->
   context_cur_equiv c (sig g) ->
   context_sig_equiv c (sig g) ->
   YakinduRtcsSem c a c' ->
@@ -1110,8 +1109,8 @@ Theorem correctness_rtcs :
   (translate_rtcs (S (length (cur c))) a) 
   (Pv g' alp').
 Proof.
-  intros a c c' g g' alp hLen hQEq qLt hCur hSig hSem.
-  revert hQEq hLen hCur hSig qLt.
+  intros a c c' g g' alp hLen hQEq (*qLt*) hCur hSig hSem.
+  revert hQEq hLen hCur hSig.
   revert g g' alp.
   induction hSem as [| c e d c' c'' hHd hLen' hASem gamc' c0' hLen0].
   - intros g g' alp hQEq hLen _.
@@ -1125,9 +1124,8 @@ Proof.
     apply ps_skp.
     intro hN. exfalso. 
     apply hN. reflexivity.
-  - intros g g' alp hQEq hLen hCur hSig qLt.
+  - intros g g' alp hQEq hLen hCur hSig.
     unfold translate_rtcs.
-    (* Pour le premier cas *)
     pose (gam' := Ga (NatMap.add 0 e (sig g)) (Queue.dequeue (que g))).
     assert (hC : context_equiv c gam').
     {
@@ -1142,28 +1140,22 @@ Proof.
       specialize (hCur i).
       rewrite NatMapFacts.add_neq_o. apply (hCur H).
       lia. 
-      (* intro. rewrite PeanoNat.Nat.add_comm in H. cbn in H. discriminate H. *)
-      (* destruct hSig as [_ hSig]. *)
       unfold context_sig_equiv.
       intros.
       specialize (hSig k).
       simpl.
       rewrite NatMapFacts.add_neq_o. assumption.
       lia.
-      (* intro. rewrite PeanoNat.Nat.add_comm in H. simpl in H. discriminate H. *)
     }
     pose (g0 := translate_context c').
     assert (hC' : context_equiv c' g0). apply correctness_context.
+    assert (qLt : queue_len (que (ygam c)) > 0). apply (iho_len hHd).
     assert (qLt' : queue_len (que (ygam c')) > 0).
     {
       specialize (yak_que_len_auto c c' d hASem). lia.
     }
     specialize (correctness_automata d c c' gam' g0 alp hLen' qLt qLt' hC hC' hASem) as hA.
     destruct hA as [alp' hA].
-    (* Pour le second cas *)
-    (* pose (sig0' := translate_sig c0').
-    assert (hX : sig_equiv c0' sig0'). apply correctness_sig. *)
-    (* pose (g0' := Ga sig0' (que (ygam c0'))). *)
     simpl in IHhSem.
     assert (hZ : dequeue (que gamc') = que g0).
     {
@@ -1193,8 +1185,7 @@ Proof.
     rewrite hLen' in hLen.
     cbn in hS.
     specialize (IHhSem g0 g' alp' hZ hLen hCur0 hS).
-    destruct IHhSem as [alp2' IHhSem] ; [admit|].
-    (* -- *)
+    destruct IHhSem as [alp2' IHhSem].
     eexists.
     eapply ps_do_a.
     + apply pe_seq.
@@ -1211,6 +1202,6 @@ Proof.
     + unfold translate_rtcs in IHhSem.
       rewrite hLen'. cbn.
       apply IHhSem.
-Admitted.
+Qed.
 
 End Translation.
