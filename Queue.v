@@ -51,6 +51,27 @@ Definition is_head_of {A : Type} (e : A) q : Prop := queue_len q <> 0 /\ queue_h
 
 Notation "e ∙ q" := (is_head_of e q) (at level 16, no associativity).
 
+Lemma iho_nil_false :
+    forall {A : Type} (e : A), is_head_of e queue_nil -> False.
+Proof.
+    intros.
+    destruct H as [_ H].
+    cbn in H. discriminate H.
+    Qed.
+
+Lemma iho_len : 
+    forall {A : Type} (e : A) q, 
+    is_head_of e q -> queue_len q > 0.
+Proof.
+    intros.
+    destruct q.
+    destruct popl0 ; destruct pshl0 ; simpl.
+    - exfalso. apply (iho_nil_false H).
+    - apply PeanoNat.Nat.lt_0_succ.
+    - apply PeanoNat.Nat.lt_0_succ.
+    - apply PeanoNat.Nat.lt_0_succ.
+    Qed.
+
 Lemma enqueue_inject : 
     forall {A : Type} (e1 e2 : A) q1 q2,
     enqueue e1 q1 = enqueue e2 q2 -> q1 = q2.
