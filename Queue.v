@@ -142,12 +142,16 @@ Proof.
     Qed.
 
 Lemma enque_deque :
-    forall {A : Type} (e : A) q,
-    match queue_head_opt q with
-    | Some f => dequeue (enqueue e q) = enqueue e (dequeue q) 
-    | None => False
-    end.
+    forall {A : Type} q (e : A),
+    queue_len q > 0 -> dequeue (enqueue e q) = enqueue e (dequeue q).
 Proof.
+    intros.
+    destruct q.
+    destruct popl0 ; destruct pshl0 ; simpl.
+    - exfalso. simpl in H. apply (PeanoNat.Nat.lt_irrefl 0 H). 
+    - cbn. destruct (rev pshl0) ; simpl.
+      + admit.
+      + admit.
     Admitted.
 
 Lemma enqueue_some_eq :
@@ -159,30 +163,27 @@ Proof.
     rewrite <- H.
     unfold enqueue, queue_head_opt.
     destruct q.
-    destruct popl0 ; destruct pshl0.
-    all: simpl in *.
+    destruct popl0 ; destruct pshl0 ; simpl in *.
     - exfalso. unfold queue_head_opt in H.
       simpl in H. discriminate H.
-    - admit.
+    - induction (rev pshl0) ; simpl ; reflexivity.
     - reflexivity.
     - reflexivity.
-    Admitted.
+    Qed.
 
 Lemma enqueue_some :
     forall {A : Type} (e : A) q,
     queue_head_opt (enqueue e q) <> None.
 Proof.
     intros.
-    unfold enqueue.
-    unfold queue_head_opt.
     destruct q.
-    cbn.
-    destruct popl0 ; destruct pshl0.
-    all: simpl.
+    destruct popl0 ; destruct pshl0 ; cbn.
     - intro. discriminate H.
-    - admit.
+    - induction (rev pshl0) ; simpl.
+      + intros hN. discriminate hN.
+      + intros hN. discriminate hN.
     - intro. discriminate H.
     - intro. discriminate H.
-    Admitted.
+    Qed.
 
 End Queue.

@@ -643,9 +643,9 @@ Proof.
     assert (hQ : que' = enqueue e que).
     {
       destruct g. simpl in *.
-      specialize (enque_deque e que0) as hX.
+      specialize (enque_deque que0 e qLt) as hX.
       unfold context_queue_equiv in *.
-      simpl in *.
+      simpl in *. subst.
       destruct queue_head_opt as [f|].
       + destruct hC as [hC _].
         specialize (enqueue_some e que0) as hZ.
@@ -653,7 +653,7 @@ Proof.
         destruct hC' as [hC' _].
         now subst.
         exfalso. now apply hZ.
-      + now exfalso.
+      + exfalso. now lia.
     }
     rewrite <- hS, hQ. simpl in *. apply ps_enq.
   - intros. exists alp.
