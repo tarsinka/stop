@@ -448,7 +448,7 @@ Theorem correctness_trans_reaction :
     cur c = cur c' ->
     YakinduReactionSem (ygam c) r (ygam c') ->
     exists alp',
-    PromelaSemantics (Some (Pv g alp)) (translate_reaction (S (length (cur c))) r) (Some (Pv g' alp')).
+    Some (Pv g alp) ⊢ₓ translate_reaction (S (length (cur c))) r ⇓ Some (Pv g' alp').
 Proof.
   intros r c c' g g' alp qLt qLt' hC hC' curEq hRed.
   destruct c ; destruct c'. simpl in *.
@@ -707,10 +707,7 @@ Theorem correctness_trans_trs' :
   context_equiv c' g' ->
   TransitionSemantics c t c' -> 
   exists alp',
-  PromelaSemantics
-  (Some (Pv g alp)) 
-  (translate_transition (1 + length (cur c)) t) 
-  (Some (Pv g' alp')).
+  Some (Pv g alp) ⊢ₓ translate_transition (1 + length (cur c)) t ⇓ Some (Pv g' alp').
 Proof.
   intros t c c' g g' alp hLen qLt qLt' cEq cEq' hTs.
   unfold translate_transition.
@@ -800,7 +797,7 @@ Theorem correctness_trans_trs_list' :
   context_equiv c' g' ->
   TransitionSem c trs c' -> 
   exists alp',
-  PromelaSemantics (Some (Pv g alp)) (translate_transition_list (1 + length (cur c)) trs) (Some (Pv g' alp')).
+  Some (Pv g alp) ⊢ₓ translate_transition_list (1 + length (cur c)) trs ⇓ Some (Pv g' alp').
 Proof.
   intros trs c c' g g' alp hCurEq qLt qLt' hC hC' hTSem.
   induction trs ; cbn.
@@ -920,10 +917,6 @@ Proof.
       now specialize (H1 eq_refl).
   Qed.
 
-(* Lemma test :
-  forall (sts : list YakinduState) sid s, nth_error sts sid = Some s.
-Proof. Admitted. *)
-
 Theorem yak_que_len_alist :
   forall c c' ams,
   YakinduAListSem c ams c' ->
@@ -948,8 +941,6 @@ Proof.
     + destruct nth_error.
       destruct (PeanoNat.Nat.eq_dec s0 sid) ; subst.
       * clear H1 H2.
-        (* assert (Hcurs : nth_error sts sid = Some s).
-        { apply test. } *)
         specialize (H0 eq_refl).
         apply (yak_que_len_state c c' s H0).
       * clear H0 H1.
@@ -1001,7 +992,7 @@ with correctness_automata' :
   context_equiv c' g' ->
   YakinduASem c a c' ->
   exists alp',
-  PromelaSemantics (Some (Pv g alp)) (translate_automata (S (length (cur c))) a) (Some (Pv g' alp')).
+  Some (Pv g alp) ⊢ₓ translate_automata (S (length (cur c))) a ⇓ Some (Pv g' alp').
 Proof.
   - intros s c c' g g' alp hLen qLt qLt' hC hC' hSem.
     destruct hSem. cbn.
@@ -1098,10 +1089,7 @@ Theorem correctness_rtcs' :
   context_sig_equiv c (sig g) ->
   YakinduRtcsSem c a c' ->
   exists alp',
-  PromelaSemantics
-  (Some (Pv g alp))
-  (translate_rtcs (S (length (cur c))) a) 
-  (Some (Pv g' alp')).
+  Some (Pv g alp) ⊢ₓ translate_rtcs (S (length (cur c))) a ⇓ Some (Pv g' alp').
 Proof.
   intros a c c' g g' alp hLen hQEq hCur hSig hSem.
   revert hQEq hLen hCur hSig.

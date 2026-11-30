@@ -5,8 +5,6 @@ Require Import Types.
 From Stdlib Require Import List.
 Import ListNotations.
 
-Section Syntax.
-
 Inductive promela : Type :=
 | PSkp      : promela
 | PAssign   : Vars -> arith -> promela
@@ -149,7 +147,7 @@ Inductive PromelaSemantics : option PValue -> promela -> option PValue -> Prop :
     PromelaSemantics org (PSeq p1 p2) org''
 | ps_none : forall p, PromelaSemantics None p None.
 
-Notation "c ⊢ p ⇓ c'" := (PromelaSemantics c p c') (at level 17).
+Notation "c ⊢ₓ p ⇓ c'" := (PromelaSemantics c p c') (at level 17).
 
 (*
     [ps_seq_trans] énonce que pour tous programmes Promela
@@ -165,25 +163,19 @@ Proof.
     split ; intros.
     - inversion H ; subst.
       + inversion H3 ; subst.
-        * eapply ps_seq. apply H4.
-          eapply ps_seq. apply H7.
-          apply H5.
-        * apply ps_seq with (org' := None).
-          apply ps_none.
-          apply ps_seq with (org' := None).
-          apply ps_none.
-          assumption.
+        eapply ps_seq. apply H4.
+        eapply ps_seq. apply H7. apply H5.
+        apply ps_seq with (org' := None).
+        apply ps_none.
+        apply ps_seq with (org' := None).
+        apply ps_none. assumption.
       + apply ps_none.
     - inversion H ; subst.
       + inversion H5 ; subst.
-        * eapply ps_seq.
-          eapply ps_seq. apply H3.
-          apply H4. apply H7.
-        * eapply ps_seq.
-          eapply ps_seq.
-          apply H3. apply ps_none. 
-          apply ps_none.
+        eapply ps_seq.
+        eapply ps_seq. apply H3. apply H4. apply H7.
+        eapply ps_seq. eapply ps_seq.
+        apply H3. apply ps_none. 
+        apply ps_none.
       + apply ps_none.
-    Qed.      
-    
-End Syntax.
+    Qed.
