@@ -27,25 +27,10 @@ Definition CurrentStateVar a := Var (1 + a).
 Definition p0 : promela := PSeq (PAssign 0 (Cst 3)) (PEnqueue 2).
 Definition p1 : promela := PAssign 0 (Cst 3) ;; PEnqueue 2 ;; PDequeue 0.
 
-(*
-    Le type PState est l'état manipulé par la
-    sémantique. Il est composé de:
-    - [pro] le programme Promela,
-    - [sig] la fonction d'assignation,
-    - [que] la queue des événements,
-    - [alp] la pile de continuation.
-*)
-
 Record PValue := Pv
 {
     pgam : Gamma ;
     alp : list promela ;
-}.
-
-Record PState := Ps
-{
-    pro : promela ;
-    val : PValue ;
 }.
 
 Inductive PotentialExec (c : PValue) : promela -> Prop :=
@@ -93,83 +78,112 @@ Inductive BlockedExec (c : PValue) : promela -> Prop :=
     que PotentialExec p est vrai.
 *)
 
-Inductive Select : PValue -> promela -> list promela -> Type :=
-| SSome : forall c p ps ps', ps = p :: ps' \/ Select c p ps' -> Select c p ps.
+(* Inductive Select : PValue -> promela -> list promela -> Type :=
+| SSome : forall c p ps ps', ps = p :: ps' \/ Select c p ps' -> Select c p ps. *)
 
 (*
     Ensemble des règles pour la sémantique à grands pas
     de P-.
 *)
 
-Inductive PromelaSemantics : PValue -> promela -> PValue -> Prop :=
+Inductive PromelaSemantics : option PValue -> promela -> option PValue -> Prop :=
 | ps_ass :
     forall v a x c,
     arith_interp a (sig (pgam c)) = x ->
-    PromelaSemantics c (PAssign v a) 
-    (Pv (Ga (NatMap.add v x (sig (pgam c))) (que (pgam c))) (alp c))
+    PromelaSemantics (Some c) (PAssign v a) 
+    (Some (Pv (Ga (NatMap.add v x (sig (pgam c))) (que (pgam c))) (alp c)))
 | ps_grd_true :
-    forall b p org fnl,
+    forall b org,
     boole_interp b (sig (pgam org)) = true ->
-    PromelaSemantics org p fnl ->
-    PromelaSemantics org (PGuard b ;; p) fnl
+    PromelaSemantics (Some org) (PGuard b) (Some org)
 | ps_grd_false :
-    forall b p org,
+    forall b org,
     boole_interp b (sig (pgam org)) = false ->
-    (* PromelaSemantics org p fnl -> *)
-    PromelaSemantics org (PGuard b ;; p) org
+    PromelaSemantics (Some org) (PGuard b) None
 | ps_enq :
     forall x s q α,
     PromelaSemantics
-    (Pv (Ga s q) α)
+    (Some (Pv (Ga s q) α))
     (PEnqueue x)
-    (Pv (Ga s (enqueue x q)) α)
+    (Some (Pv (Ga s (enqueue x q)) α))
 | ps_deq :
     forall v e s q α,
     is_head_of e q ->
     PromelaSemantics
-    (Pv (Ga s q) α)
+    (Some (Pv (Ga s q) α))
     (PDequeue v)
-    (Pv (Ga (NatMap.add v e s) (dequeue q)) α)
+    (Some (Pv (Ga (NatMap.add v e s) (dequeue q)) α))
 | ps_ite_a :
     forall p1 p2 org fnl,
     PotentialExec org p1 ->
-    PromelaSemantics org p1 fnl ->
-    PromelaSemantics org (PIf p1 p2) fnl
+    PromelaSemantics (Some org) p1 (Some fnl) ->
+    PromelaSemantics (Some org) (PIf p1 p2) (Some fnl)
 | ps_ite_b :
     forall p1 p2 org fnl,
     BlockedExec org p1 ->
-    PromelaSemantics org p2 fnl ->
-    PromelaSemantics org (PIf p1 p2) fnl
+    PromelaSemantics (Some org) p2 (Some fnl) ->
+    PromelaSemantics (Some org) (PIf p1 p2) (Some fnl)
 | ps_brk :
     forall p s q α s' q' α',
     let fnl := Pv (Ga s' q') α' in
-    PromelaSemantics (Pv (Ga s q) α) p fnl ->
-    PromelaSemantics (Pv (Ga s q) (p :: α)) PBreak fnl
-| ps_els : forall c, PromelaSemantics c PElse c
-| ps_skp : forall c, PromelaSemantics c PSkp c
-| ps_do_a : 
+    PromelaSemantics (Some (Pv (Ga s q) α)) p (Some fnl) ->
+    PromelaSemantics (Some (Pv (Ga s q) (p :: α))) PBreak (Some fnl)
+| ps_els : forall c, PromelaSemantics (Some c) PElse (Some c)
+| ps_skp : forall c, PromelaSemantics (Some c) PSkp (Some c)
+| ps_do_a :
     forall c c' c'' p1 p2,
     PotentialExec c p1 ->
-    PromelaSemantics c p1 c' ->
-    PromelaSemantics c' (PDo p1 p2) c'' ->
-    PromelaSemantics c (PDo p1 p2) c''
+    PromelaSemantics (Some c) p1 (Some c') ->
+    PromelaSemantics (Some c') (PDo p1 p2) (Some c'') ->
+    PromelaSemantics (Some c) (PDo p1 p2) (Some c'')
 | ps_do_b :
     forall c c' c'' p1 p2,
     BlockedExec c p1 ->
-    PromelaSemantics c p2 c' ->
-    (c <> c' -> PromelaSemantics c' (PDo p1 p2) c'') ->
-    PromelaSemantics c (PDo p1 p2) c''
+    PromelaSemantics (Some c) p2 (Some c') ->
+    (c <> c' -> PromelaSemantics (Some c') (PDo p1 p2) (Some c'')) ->
+    PromelaSemantics (Some c) (PDo p1 p2) (Some c'')
 | ps_seq :
     forall p1 p2 org org' org'',
     PromelaSemantics org p1 org' ->
     PromelaSemantics org' p2 org'' ->
-    PromelaSemantics org (PSeq p1 p2) org''.
+    PromelaSemantics org (PSeq p1 p2) org''
+| ps_none : forall p, PromelaSemantics None p None.
 
 Notation "c ⊢ p ⇓ c'" := (PromelaSemantics c p c') (at level 17).
 
+(*
+    [ps_seq_trans] énonce que pour tous programmes Promela
+    p, q et r, on a (p ;; q) ;; r qui s'évalue de la même
+    manière que p ;; (q ;; r).
+*)
+
 Theorem ps_seq_trans :
-    forall c c' p q r, c ⊢ PSeq (PSeq p q) r ⇓ c' <-> c ⊢ PSeq p (PSeq q r) ⇓ c'.
+    forall copt copt' p q r, 
+    PromelaSemantics copt (PSeq (PSeq p q) r) copt' <-> PromelaSemantics copt (PSeq p (PSeq q r)) copt'.
 Proof.
-    Admitted.
+    intros.
+    split ; intros.
+    - inversion H ; subst.
+      + inversion H3 ; subst.
+        * eapply ps_seq. apply H4.
+          eapply ps_seq. apply H7.
+          apply H5.
+        * apply ps_seq with (org' := None).
+          apply ps_none.
+          apply ps_seq with (org' := None).
+          apply ps_none.
+          assumption.
+      + apply ps_none.
+    - inversion H ; subst.
+      + inversion H5 ; subst.
+        * eapply ps_seq.
+          eapply ps_seq. apply H3.
+          apply H4. apply H7.
+        * eapply ps_seq.
+          eapply ps_seq.
+          apply H3. apply ps_none. 
+          apply ps_none.
+      + apply ps_none.
+    Qed.      
     
 End Syntax.
