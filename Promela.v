@@ -157,7 +157,7 @@ Notation "c ⊢ₓ p ⇓ c'" := (PromelaSemantics c p c') (at level 17).
 
 Theorem ps_seq_trans :
     forall copt copt' p q r, 
-    PromelaSemantics copt (PSeq (PSeq p q) r) copt' <-> PromelaSemantics copt (PSeq p (PSeq q r)) copt'.
+    copt ⊢ₓ PSeq (PSeq p q) r ⇓ copt' <-> copt ⊢ₓ PSeq p (PSeq q r) ⇓ copt'.
 Proof.
     intros.
     split ; intros.

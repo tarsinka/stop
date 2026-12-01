@@ -110,15 +110,6 @@ Definition d0 : YakinduAutomata := Automata O [].
 
 Definition current d c : States := nth_default O (cur c) d.
 
-Fixpoint firstof c trs : option YakinduTrans :=
-    match trs with
-    | [] => None
-    | t :: trs => 
-        if boole_interp (grd t) (sig (ygam c)) 
-        then Some t 
-        else firstof c trs
-    end.
-
 (*
     l = m with k -> x
     La liste [l] est égale à la liste [m] à l'exception de
@@ -129,18 +120,6 @@ Definition Lists_eq_with {A : Type} (l m : list A) k x : Prop :=
     nth_error l k = Some x /\
     forall i, 
     i <> k -> nth_error l i = nth_error m i.
-
-(* 
-Fixpoint Lists_eq_with {A : Type} (l m : list A) k x : Prop :=
-    match (l, m) with
-    | ([], []) => True
-    | (v :: l', w :: m') => 
-        match k with
-        | O => v = x /\ l' = m'
-        | S k' => v = w /\ Lists_eq_with l' m' k' x
-        end
-    | _ => False
-    end. *)
 
 Definition TransitionSemantics c t c' : Prop :=
     queue_head_opt (que (ygam c)) = Some (evt t)    /\ (* la tête de la queue est celle requise par [t] *)
