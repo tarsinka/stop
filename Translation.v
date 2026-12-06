@@ -440,7 +440,7 @@ Fixpoint translate_reaction offset (r : YakinduReaction) : promela :=
     end.
 
 Theorem correctness_trans_reaction :
-    forall r c c' g g' alp,
+    forall fl r c c' g g' alp,
     queue_len (que (ygam c)) > 0 ->
     queue_len (que (ygam c')) > 0 ->
     context_equiv c g ->
@@ -448,9 +448,9 @@ Theorem correctness_trans_reaction :
     cur c = cur c' ->
     YakinduReactionSem (ygam c) r (ygam c') ->
     exists alp',
-    Some (Pv g alp) ⊢ₓ translate_reaction (S (length (cur c))) r ⇓ Some (Pv g' alp').
+    fl @ (Some (Pv g alp)) ⊢ₓ translate_reaction (S (length (cur c))) r ⇓ Some (Pv g' alp').
 Proof.
-  intros r c c' g g' alp qLt qLt' hC hC' curEq hRed.
+  intros fl r c c' g g' alp qLt qLt' hC hC' curEq hRed.
   destruct c ; destruct c'. simpl in *.
   generalize g g' alp hC hC'.
   clear hC hC' g g' alp.
@@ -699,7 +699,7 @@ Definition translate_transition offset (t : YakinduTrans) : promela :=
   (PSeq (PAssign ((aut t) + 1) (Cst (dst t))) (translate_reaction offset (stm t))).
 
 Theorem correctness_trans_trs :
-  forall t c c' g g' alp,
+  forall fl t c c' g g' alp,
   length (cur c) = length (cur c') ->
   queue_len (que (ygam c)) > 0 ->
   queue_len (que (ygam c')) > 0 ->
@@ -707,9 +707,9 @@ Theorem correctness_trans_trs :
   context_equiv c' g' ->
   TransitionSemantics c t c' -> 
   exists alp',
-  Some (Pv g alp) ⊢ₓ translate_transition (1 + length (cur c)) t ⇓ Some (Pv g' alp').
+  fl @ Some (Pv g alp) ⊢ₓ translate_transition (1 + length (cur c)) t ⇓ Some (Pv g' alp').
 Proof.
-  intros t c c' g g' alp hLen qLt qLt' cEq cEq' hTs.
+  intros fl t c c' g g' alp hLen qLt qLt' cEq cEq' hTs.
   unfold translate_transition.
   destruct hTs as [hQ [hQ2 [hG [hR hC]]]].
   pose (c0 := Yc (ygam c) (cur c')).
@@ -758,7 +758,7 @@ Proof.
         clear hZ. lia.
   }
   assert (hCurEq : cur c0 = cur c'). now cbn.
-  specialize (correctness_trans_reaction (stm t) c0 c' g0 g' alp qLt qLt' hEq cEq' hCurEq hR) as hX.
+  specialize (correctness_trans_reaction fl (stm t) c0 c' g0 g' alp qLt qLt' hEq cEq' hCurEq hR) as hX.
   destruct hX as [alp' hX].
   eexists.
   eapply ps_seq.
@@ -789,7 +789,7 @@ Definition translate_transition_list offset trs : promela :=
   trs.
 
 Theorem correctness_trans_trs_list :
-  forall trs c c' g g' alp,
+  forall fl trs c c' g g' alp,
   length (cur c) = length (cur c') ->
   queue_len (que (ygam c)) > 0 ->
   queue_len (que (ygam c')) > 0 ->
@@ -797,9 +797,9 @@ Theorem correctness_trans_trs_list :
   context_equiv c' g' ->
   TransitionSem c trs c' -> 
   exists alp',
-  Some (Pv g alp) ⊢ₓ translate_transition_list (1 + length (cur c)) trs ⇓ Some (Pv g' alp').
+  fl @ Some (Pv g alp) ⊢ₓ translate_transition_list (1 + length (cur c)) trs ⇓ Some (Pv g' alp').
 Proof.
-  intros trs c c' g g' alp hCurEq qLt qLt' hC hC' hTSem.
+  intros fl trs c c' g g' alp hCurEq qLt qLt' hC hC' hTSem.
   induction trs ; cbn.
   - exists alp. inversion hTSem.
     specialize (context_eq c c' g g' H qLt hC hC') as hEq.
@@ -810,7 +810,7 @@ Proof.
     destruct hGuard ; subst.
     + clear H3.
       specialize (H1 eq_refl).
-      specialize (correctness_trans_trs a c c' g g' alp hCurEq qLt qLt' hC hC' H1).
+      specialize (correctness_trans_trs fl a c c' g g' alp hCurEq qLt qLt' hC hC' H1).
       destruct H1 as [hQ [hQ2 [hG [hR hCC]]]].
       intros hX. destruct hX as [alp' hX].
       eexists.
@@ -974,7 +974,7 @@ Proof.
   Qed.
 
 Theorem correctness_state :
-  forall s c c' g g' alp,
+  forall fl s c c' g g' alp,
   length (cur c) = length (cur c') ->
   queue_len (que (ygam c)) > 0 ->
   queue_len (que (ygam c')) > 0 ->
@@ -982,9 +982,9 @@ Theorem correctness_state :
   context_equiv c' g' ->
   YakinduSSem c s c' ->
   exists alp',
-  PromelaSemantics (Some (Pv g alp)) (translate_state (S (length (cur c))) s) (Some (Pv g' alp'))
+  fl @ Some (Pv g alp) ⊢ₓ translate_state (S (length (cur c))) s ⇓ Some (Pv g' alp')
 with correctness_automata :
-  forall a c c' g g' alp,
+  forall fl a c c' g g' alp,
   length (cur c) = length (cur c') ->
   queue_len (que (ygam c)) > 0 ->
   queue_len (que (ygam c')) > 0 ->
@@ -992,16 +992,16 @@ with correctness_automata :
   context_equiv c' g' ->
   YakinduASem c a c' ->
   exists alp',
-  Some (Pv g alp) ⊢ₓ translate_automata (S (length (cur c))) a ⇓ Some (Pv g' alp').
+  fl @ Some (Pv g alp) ⊢ₓ translate_automata (S (length (cur c))) a ⇓ Some (Pv g' alp').
 Proof.
-  - intros s c c' g g' alp hLen qLt qLt' hC hC' hSem.
+  - intros fl s c c' g g' alp hLen qLt qLt' hC hC' hSem.
     destruct hSem. cbn.
     revert hC.
     revert alp.
     revert g.
     induction H ; simpl.
     + intros. subst.
-      specialize (correctness_trans_trs_list trs c' c'' g g' alp hLen qLt qLt' hC hC' H0) as hTrs.
+      specialize (correctness_trans_trs_list fl trs c' c'' g g' alp hLen qLt qLt' hC hC' H0) as hTrs.
       destruct hTrs as [alp' hTrs].
       eexists.
       eapply ps_seq.
@@ -1015,7 +1015,7 @@ Proof.
       }
       pose (g0 := translate_context c0).
       assert (hEq0 : context_equiv c0 g0). apply correctness_context.
-      specialize (correctness_automata a c c0 g g0 alp H qLt qLt0 hC hEq0 H1).
+      specialize (correctness_automata fl a c c0 g g0 alp H qLt qLt0 hC hEq0 H1).
       destruct correctness_automata as [alp0 correctness_automata'].
       rewrite H in hLen.
       specialize (IHYakinduAListSem hLen qLt0 H0 g0 alp0 hEq0).
@@ -1026,7 +1026,7 @@ Proof.
       -- apply correctness_automata'.
       -- rewrite H.
           apply IHYakinduAListSem.
-    - intros a c c' g g' alp hLen qLt qLt' hC hC' hSem.
+    - intros fl a c c' g g' alp hLen qLt qLt' hC hC' hSem.
     destruct a as [aid sts].
     induction hSem.
     + exists alp.
@@ -1040,7 +1040,7 @@ Proof.
           * elim hC. intros _ [hCur _].
             specialize (hCur n H).
             specialize (H0 eq_refl).
-            specialize (correctness_state s c c' g g' alp hLen qLt qLt' hC hC' H0).
+            specialize (correctness_state fl s c c' g g' alp hLen qLt qLt' hC hC' H0).
             destruct correctness_state as [alp' correctness_state'].
             exists alp'.
             apply ps_ite_a. 
@@ -1079,34 +1079,43 @@ Proof.
 Definition translate_rtcs offset a : promela :=
   PDo
   (PSeq (PDequeue 0) (translate_automata offset a))
-  (PSeq PElse PSkp).
+  (PSeq PElse PBreak).
 
 Theorem correctness_rtcs :
-  forall a c c' g g' alp,
+  forall fl a c c' g alp,
   length (cur c) = length (cur c') ->
   que (ygam c) = que g ->
   context_cur_equiv c (sig g) ->
   context_sig_equiv c (sig g) ->
-  YakinduRtcsSem c a c' ->
-  exists alp',
-  Some (Pv g alp) ⊢ₓ translate_rtcs (S (length (cur c))) a ⇓ Some (Pv g' alp').
+  YakinduRtcsSem c fl a c' ->
+  exists g' alp',
+  fl @ Some (Pv g alp) ⊢ₓ translate_rtcs (S (length (cur c))) a ⇓ Some (Pv g' alp').
 Proof.
-  intros a c c' g g' alp hLen hQEq hCur hSig hSem.
+  intros fl a c c' g (*g'*) alp hLen hQEq hCur hSig hSem.
   revert hQEq hLen hCur hSig.
-  revert g g' alp.
-  induction hSem as [| c e d c' c'' hHd hLen' hASem gamc' c0' hLen0].
-  - intros g g' alp hQEq hLen _.
-    unfold translate_rtcs.
+  revert g (*g'*) alp.
+  induction hSem as [| | c fl e d c' c'' hHd hLen' hASem gamc' c0' hLen0].
+  - intros g (*g'*) alp hQEq hLen _.
+    unfold translate_rtcs. subst.
+    eexists.
     exists alp.
     eapply ps_do_b.
     apply be_seq. apply be_deq. simpl.
     now rewrite <- hQEq.
     eapply ps_seq.
     apply ps_els.
-    apply ps_skp.
+    apply ps_brk.
+    (* On sort de la boucle et le programme s'arrête *)
+    intros. simpl in H. exfalso. auto.
+    (* apply ps_skp.
     intro hN. exfalso. 
-    apply hN. reflexivity.
-  - intros g g' alp hQEq hLen hCur hSig.
+    apply hN. reflexivity. *)
+  - intros g (*g'*) alp hQEq hLen hCur hSig. subst.
+    exists g.
+    exists alp.
+    unfold translate_rtcs.
+    now apply ps_do_stop.
+  - intros g (*g'*) alp hQEq hLen hCur hSig.
     unfold translate_rtcs.
     pose (gam' := Ga (NatMap.add 0 e (sig g)) (Queue.dequeue (que g))).
     assert (hC : context_equiv c gam').
@@ -1136,7 +1145,7 @@ Proof.
     {
       specialize (yak_que_len_auto c c' d hASem). lia.
     }
-    specialize (correctness_automata d c c' gam' g0 alp hLen' qLt qLt' hC hC' hASem) as hA.
+    specialize (correctness_automata (S fl) d c c' gam' g0 alp hLen' qLt qLt' hC hC' hASem) as hA.
     destruct hA as [alp' hA].
     simpl in IHhSem.
     assert (hZ : dequeue (que gamc') = que g0).
@@ -1166,9 +1175,9 @@ Proof.
     }
     rewrite hLen' in hLen.
     cbn in hS.
-    specialize (IHhSem g0 g' alp' hZ hLen hCur0 hS).
-    destruct IHhSem as [alp2' IHhSem].
-    eexists.
+    specialize (IHhSem g0 (*g'*) alp' hZ hLen hCur0 hS).
+    destruct IHhSem as [g2' [alp2' IHhSem]].
+    eexists. eexists.
     eapply ps_do_a.
     + apply pe_seq.
       apply pe_deq. 
@@ -1184,6 +1193,8 @@ Proof.
     + unfold translate_rtcs in IHhSem.
       rewrite hLen'. cbn.
       apply IHhSem.
+      Unshelve.
+      assumption.
 Qed.
 
 End Translation.

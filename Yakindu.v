@@ -167,14 +167,16 @@ Scheme      YakinduASem_mut     := Induction for YakinduASem Sort Prop
     with    YakinduAListSem_mut := Induction for YakinduAListSem Sort Prop
     with    YakinduSSem_mut     := Induction for YakinduSSem Sort Prop.
 
-Inductive YakinduRtcsSem (c : YContext) : YakinduAutomata -> YContext -> Prop := 
+Inductive YakinduRtcsSem (c : YContext) : nat -> YakinduAutomata -> YContext -> Prop := 
 | ys_rtcs_empty : (* lorsque la queue des événements est vide, il n'y a rien à faire *)
-    forall a c',
+    forall fl a c',
     c = c' ->
     queue_len (que (ygam c)) = 0 -> 
-    YakinduRtcsSem c a c'
+    YakinduRtcsSem c (S fl) a c'
+| ys_rtcs_stop : (* s'il n'y a plus de fuel, le contexte reste inchangé *)
+    forall a c', c = c' -> YakinduRtcsSem c 0 a c'
 | ys_rtcs : (* sinon, on utilise l'événement de tête pour tenter de faire l'automate *)
-    forall e d c' c'',
+    forall fl e d c' c'',
     is_head_of e (que (ygam c)) ->
     length (cur c) = length (cur c') ->
     YakinduASem c d c' ->
@@ -184,8 +186,8 @@ Inductive YakinduRtcsSem (c : YContext) : YakinduAutomata -> YContext -> Prop :=
     let gamc' := ygam c' in
     let c0' := Yc (Ga (sig gamc') (dequeue (que gamc'))) (cur c') in
     length (cur c0') = length (cur c'') ->
-    YakinduRtcsSem c0' d c'' ->
-    YakinduRtcsSem c d c''.
+    YakinduRtcsSem c0' fl d c'' ->
+    YakinduRtcsSem c (S fl) d c''.
 
 (*
     Exemple de diagramme
