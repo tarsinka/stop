@@ -430,7 +430,7 @@ Fixpoint translate_reaction offset (r : YakinduReaction) : promela :=
     | YIfte b r1 r2 => 
         PIf 
         (PSeq (PGuard (translate_boole offset b)) (translate_reaction offset r1)) 
-        (PSeq PElse (translate_reaction offset r2))
+        (translate_reaction offset r2)
     | YRaise e => PEnqueue e
     | YSkp => PSkp
     | YSeq r1 r2 => 
@@ -588,7 +588,7 @@ Proof.
     apply ps_ite_b.
     + apply be_seq. apply be_grd. rewrite <- H. symmetry.
       apply (correctness_boole b c g0 hC).
-    + eapply ps_seq. apply ps_els.
+    + (*eapply ps_seq. apply ps_els.*)
       assumption.
   - intros. exists alp.
     destruct g0 as [sig que]; destruct g' as [sig' que'].
@@ -784,7 +784,7 @@ Proof.
 
 Definition translate_transition_list offset trs : promela :=
   fold_right 
-  (fun t pp => PIf (translate_transition offset t) (PSeq PElse pp)) 
+  (fun t pp => PIf (translate_transition offset t) pp) 
   PSkp 
   trs.
 
@@ -838,7 +838,7 @@ Proof.
         simpl in HeqhGuard. rewrite <- HeqhGuard.
         rewrite Bool.andb_comm. now cbn.
       * unfold translate_transition_list in IHtrs.
-        eapply ps_seq. apply ps_els.
+        (* eapply ps_seq. apply ps_els. *)
         assumption.
   Qed.
 
@@ -851,7 +851,7 @@ Fixpoint translate_automata offset (a : YakinduAutomata) {struct a} : promela :=
         let 'State sid _ _ := s in
         PIf 
           (PSeq (PGuard (BEq (CurrentStateVar n) (Cst sid))) (translate_state offset s))
-          (PSeq PElse (translate_states_rec sts))
+          (translate_states_rec sts)
     end in translate_states_rec sts
 with translate_state offset (s : YakinduState) {struct s} : promela :=
   let 'State _ ats trs := s in
@@ -860,11 +860,11 @@ with translate_state offset (s : YakinduState) {struct s} : promela :=
   *)
   let fix translate_ats_rec ats :=
     match ats with
-    | [] => PSkp
+    | [] => translate_transition_list offset trs
     | a :: ats =>
       PSeq (translate_automata offset a) (translate_ats_rec ats)
     end in 
-    PSeq (translate_ats_rec ats) (translate_transition_list offset trs).
+    translate_ats_rec ats.
 
 (**
   Les lemmes suivants énoncent que l'application
@@ -1003,10 +1003,7 @@ Proof.
     + intros. subst.
       specialize (correctness_trans_trs_list fl trs c' c'' g g' alp hLen qLt qLt' hC hC' H0) as hTrs.
       destruct hTrs as [alp' hTrs].
-      eexists.
-      eapply ps_seq.
-      -- apply ps_skp.
-      -- apply hTrs.
+      eexists. simpl in hTrs. apply hTrs.
     + intros.
       assert (qLt0 : queue_len (que (ygam c0)) > 0).
       {
@@ -1021,7 +1018,7 @@ Proof.
       specialize (IHYakinduAListSem hLen qLt0 H0 g0 alp0 hEq0).
       destruct IHYakinduAListSem as [alp' IHYakinduAListSem].
       eexists.
-      apply ps_seq_trans.
+      (* apply ps_seq_trans. *)
       eapply ps_seq.
       -- apply correctness_automata'.
       -- rewrite H.
@@ -1064,8 +1061,7 @@ Proof.
             apply be_seq. apply be_grd. cbn.
             rewrite <- hCur, <- HeqstatesList.
             now apply PeanoNat.Nat.eqb_neq.
-            eapply ps_seq.
-            apply ps_els.
+            (* eapply ps_seq. apply ps_els. *)
             apply H2.
       -- exfalso. now apply hSome.
     Qed.
@@ -1079,7 +1075,7 @@ Proof.
 Definition translate_rtcs offset a : promela :=
   PDo
   (PSeq (PDequeue 0) (translate_automata offset a))
-  (PSeq PElse PBreak).
+  PBreak.
 
 Theorem correctness_rtcs :
   forall fl a c c' g alp,
@@ -1091,26 +1087,20 @@ Theorem correctness_rtcs :
   exists g' alp',
   fl @ Some (Pv g alp) ⊢ₓ translate_rtcs (S (length (cur c))) a ⇓ Some (Pv g' alp').
 Proof.
-  intros fl a c c' g (*g'*) alp hLen hQEq hCur hSig hSem.
+  intros fl a c c' g alp hLen hQEq hCur hSig hSem.
   revert hQEq hLen hCur hSig.
-  revert g (*g'*) alp.
+  revert g alp.
   induction hSem as [| | c fl e d c' c'' hHd hLen' hASem gamc' c0' hLen0].
-  - intros g (*g'*) alp hQEq hLen _.
+  - intros g alp hQEq hLen _.
     unfold translate_rtcs. subst.
     eexists.
     exists alp.
-    eapply ps_do_b.
+    apply ps_do.
+    apply ps_ite_seq_b.
     apply be_seq. apply be_deq. simpl.
     now rewrite <- hQEq.
-    eapply ps_seq.
-    apply ps_els.
-    apply ps_brk.
-    (* On sort de la boucle et le programme s'arrête *)
-    intros. simpl in H. exfalso. auto.
-    (* apply ps_skp.
-    intro hN. exfalso. 
-    apply hN. reflexivity. *)
-  - intros g (*g'*) alp hQEq hLen hCur hSig. subst.
+    apply ps_break.
+  - intros g alp hQEq hLen hCur hSig. subst.
     exists g.
     exists alp.
     unfold translate_rtcs.
@@ -1145,7 +1135,7 @@ Proof.
     {
       specialize (yak_que_len_auto c c' d hASem). lia.
     }
-    specialize (correctness_automata (S fl) d c c' gam' g0 alp hLen' qLt qLt' hC hC' hASem) as hA.
+    specialize (correctness_automata fl d c c' gam' g0 alp hLen' qLt qLt' hC hC' hASem) as hA.
     destruct hA as [alp' hA].
     simpl in IHhSem.
     assert (hZ : dequeue (que gamc') = que g0).
@@ -1175,26 +1165,25 @@ Proof.
     }
     rewrite hLen' in hLen.
     cbn in hS.
-    specialize (IHhSem g0 (*g'*) alp' hZ hLen hCur0 hS).
+    specialize (IHhSem g0 alp' hZ hLen hCur0 hS).
     destruct IHhSem as [g2' [alp2' IHhSem]].
     eexists. eexists.
-    eapply ps_do_a.
-    + apply pe_seq.
-      apply pe_deq. 
-      apply (que (ygam c)). simpl.
-      destruct hHd as [qLn _].
-      now rewrite <- hQEq.
-    + apply ps_seq with (org' := Some (Pv gam' alp)). 
-      * destruct c. destruct ygam. cbn in *.
-        unfold gam'. destruct g. simpl. apply ps_deq.
-        cbn in *. 
-        now rewrite <- hQEq.
-      * apply hA.
-    + unfold translate_rtcs in IHhSem.
-      rewrite hLen'. cbn.
-      apply IHhSem.
-      Unshelve.
-      assumption.
-Qed.
+    apply ps_do.
+    apply ps_ite_seq_a.
+    apply pe_seq. apply pe_deq.
+    apply (que (ygam c)). simpl.
+    destruct hHd as [qLn _].
+    now rewrite <- hQEq.
+    eapply ps_seq.
+    apply ps_seq with (org' := Some (Pv gam' alp)).
+    destruct c. destruct ygam. cbn in *.
+    unfold gam'. destruct g. simpl. apply ps_deq.
+    cbn in *.
+    now rewrite <- hQEq.
+    apply hA.
+    unfold translate_rtcs in IHhSem.
+    rewrite hLen'. cbn.
+    apply IHhSem.
+  Qed.
 
 End Translation.
